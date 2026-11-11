@@ -20,7 +20,7 @@ O painel publicado é privado e exige o login do proprietário. O repositório c
 
 A interface do gerador e o armazenamento privado dos vídeos estão implementados no código. A geração dos cortes ainda depende de hospedar o executor FFmpeg/OCR fora do Worker. O painel não inicia esse processamento até o executor ser configurado. Os MP4s enviados usam D1 com limite de 300 MB para vídeos, sem ativar R2.
 
-O repositório inclui publicação automática por GitHub Actions e token da Cloudflare. O fluxo só executa após configurar o segredo e a variável de ativação; sua presença no GitHub não confirma uma implantação. Veja [PUBLICACAO_AUTOMATICA.md](docs/PUBLICACAO_AUTOMATICA.md).
+O repositório inclui publicação automática por GitHub Actions e token da Cloudflare. O fluxo exige o segredo `CLOUDFLARE_API_TOKEN` para publicar; sua presença no GitHub não confirma uma implantação. Veja [PUBLICACAO_AUTOMATICA.md](docs/PUBLICACAO_AUTOMATICA.md).
 
 ## Tecnologias
 
