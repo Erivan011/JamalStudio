@@ -1,0 +1,1 @@
+ALTER TABLE `generator_jobs` ADD `attempts` integer DEFAULT 0 NOT NULL;

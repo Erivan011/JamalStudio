@@ -1,0 +1,101 @@
+"""Outbound-only Jamal connector. No listening ports, tunnels or remote command execution."""
+import json,os,re,signal,shutil,subprocess,sys,threading,time,urllib.request,urllib.error,urllib.parse
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+EXPECTED='https://jamal-controle-organico.eerivansantos32.chatgpt.site'
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+ def redirect_request(self,*args,**kwargs):return None
+OPENER=urllib.request.build_opener(NoRedirect)
+def valid_url(value):return bool(re.fullmatch(r'https://kick\.com/jama1bieber/videos/[a-fA-F0-9-]{36}',value))
+def load_config():
+ origin=os.environ.get('JAMAL_ORIGIN',EXPECTED).rstrip('/')
+ if origin!=EXPECTED and not re.fullmatch(r'https://[a-zA-Z0-9.-]+',origin):raise ValueError('JAMAL_ORIGIN precisa ser uma origem HTTPS sem caminho.')
+ cfg={'site':origin,'deviceToken':os.environ.get('JAMAL_WORKER_TOKEN',''),'siteAccess':os.environ.get('JAMAL_SITE_ACCESS','')}
+ if not re.fullmatch('[a-f0-9]{64}',cfg['deviceToken']):raise ValueError('JAMAL_WORKER_TOKEN ausente ou inválido.')
+ if origin==EXPECTED and not cfg['siteAccess']:raise ValueError('JAMAL_SITE_ACCESS ausente.')
+ return cfg
+class Api:
+ def __init__(self,cfg):self.cfg=cfg
+ def request(self,path,data,extra=None):
+  headers={'Content-Type':'application/json','OAI-Sites-Authorization':'Bearer '+self.cfg['siteAccess'],'X-Jamal-Device':self.cfg['deviceToken']};
+  if not self.cfg['siteAccess']:headers.pop('OAI-Sites-Authorization',None)
+  headers.update(extra or {})
+  raw=json.dumps(data).encode() if isinstance(data,dict) else data
+  req=urllib.request.Request(self.cfg['site']+path,data=raw,headers=headers,method='POST')
+  with OPENER.open(req,timeout=120) as res:return json.load(res)
+ def action(self,data):return self.request('/api/generator/worker',data)
+def terminate(process):
+ if process.poll() is not None:return
+ if os.name=='nt':subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+ else:
+  try:os.killpg(process.pid,signal.SIGTERM)
+  except ProcessLookupError:pass
+ try:process.wait(timeout=10)
+ except subprocess.TimeoutExpired:process.kill()
+def execute(api,job):
+ if not valid_url(job.get('url','')):raise ValueError('A tarefa não contém uma VOD permitida.')
+ if not re.fullmatch('[a-f0-9-]{36}',job.get('id','')):raise ValueError('ID da tarefa inválido.')
+ folder=Path(os.environ.get('JAMAL_WORKDIR','/tmp/jamal'))/job['id'];folder.mkdir(parents=True,exist_ok=True);job_file=folder/'job.json';job_file.write_text(json.dumps(job),encoding='utf-8')
+ cancelled=threading.Event();finished=threading.Event()
+ def heartbeat():
+  failures=0
+  while not finished.wait(8):
+   try:
+    try:progress=json.loads((folder/'progress.json').read_text(encoding='utf-8'))
+    except (FileNotFoundError,ValueError):progress={'message':'Motor local em execução.','progress':None}
+    result=api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':str(progress['message'])[:450],'progress':progress.get('progress')})
+    if not result.get('active'):cancelled.set();return
+    failures=0
+   except urllib.error.HTTPError as error:
+    if error.code in (401,403,409):cancelled.set();return
+    failures+=1
+   except Exception:failures+=1
+   if failures>=3:cancelled.set();return
+ thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None
+ try:
+  with (folder/'execucao.log').open('a',encoding='utf-8') as log:
+   kwargs={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
+   process=subprocess.Popen([sys.executable,'-u',str(ROOT/'runner.py'),str(job_file)],cwd=ROOT,stdout=log,stderr=log,**kwargs)
+   while process.poll() is None:
+    if cancelled.wait(.5):terminate(process);raise RuntimeError('Tarefa interrompida: cancelamento, conexão revogada ou comunicação indisponível.')
+  if process.returncode:raise RuntimeError('O detector falhou. Confira execucao.log na pasta da tarefa.')
+  clips=json.loads((folder/'results.json').read_text(encoding='utf-8'))['clips']
+  for i,clip in enumerate(clips):
+   if cancelled.is_set():raise RuntimeError('Tarefa interrompida antes do envio.')
+   path=Path(clip.pop('path')).resolve()
+   if folder.resolve() not in path.parents or path.suffix.lower()!='.mp4':raise ValueError('Arquivo gerado inválido.')
+   if not 100<=path.stat().st_size<=25*1024*1024:raise ValueError('Arquivo fora do limite permitido.')
+   meta={**clip,'jobId':job['id'],'claim':job['claim']}
+   api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
+   api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))})
+  if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
+  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} candidatos enviados. Revise antes de publicar.'})
+ except KeyboardInterrupt:
+  if process:terminate(process)
+  raise
+ except Exception as error:
+  if process:terminate(process)
+  try:api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':False,'message':str(error)[:450]})
+  except Exception:pass
+  print('Tarefa não concluída:',str(error))
+ finally:
+  finished.set();thread.join(timeout=2);shutil.rmtree(folder,ignore_errors=True)
+def main():
+ cfg=load_config();api=Api(cfg)
+ print('JAMAL — Executor privado na nuvem. Aguardando tarefas do painel.')
+ while True:
+  try:
+   reply=api.action({'action':'poll'});job=reply.get('job')
+   if job:print('Processando tarefa',job['id']);execute(api,job)
+   else:time.sleep(5)
+  except urllib.error.HTTPError as error:
+   if error.code in (401,403):print('Aguardando o vínculo inicial do painel ou credenciais válidas.');time.sleep(15);continue
+   print('Servidor indisponível. Nova tentativa em 15s.');time.sleep(15)
+  except KeyboardInterrupt:print('Executor encerrado.');return
+  except Exception:print('Comunicação interrompida. Nova tentativa em 15s.');time.sleep(15)
+def shutdown(signum,frame):raise KeyboardInterrupt
+if __name__=='__main__':
+ signal.signal(signal.SIGTERM,shutdown)
+ try:main()
+ except KeyboardInterrupt:pass
+ except Exception as error:print(str(error));sys.exit(1)

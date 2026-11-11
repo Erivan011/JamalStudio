@@ -1,0 +1,37 @@
+{
+  "max_clipes_por_live": 8,
+  "max_candidatos_audio": 35,
+  "scan_intervalo_vitoria_seg": 3.0,
+  "scan_intervalo_eliminacao_seg": 1.25,
+  "limite_combate_para_kill_unica": 42,
+  "qualidade_analise": 720,
+  "qualidade_render": 1080,
+  "largura_scan": 1280,
+  "fps_saida": 30,
+  "crf_saida": 21,
+  "preset_saida": "veryfast",
+  "banner_segundos": 3.0,
+  "webcam_canto_superior_esquerdo": [
+    0.0,
+    0.0,
+    0.26,
+    0.3
+  ],
+  "pular_primeiros_segundos_audio": 90,
+  "manter_trechos_baixados": false,
+  "intervalo_scan_seg": 1.0,
+  "processos_ocr": 2,
+  "regiao_vitoria": [
+    0.18,
+    0,
+    0.85,
+    0.4
+  ],
+  "regiao_eliminacao": [
+    0.25,
+    0.54,
+    0.82,
+    0.87
+  ],
+  "intervalo_local_seg": 1.0
+}

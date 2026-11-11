@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,lstatSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {resolveWrangler,validateLock} from '../resolver-ferramentas.mjs';
+test('lockfile portable and independent node_modules',()=>{assert.equal(validateLock(process.cwd()),true);assert.equal(lstatSync('node_modules').isSymbolicLink(),false);const lock=JSON.parse(readFileSync('package-lock.json','utf8'));assert.ok(lock.packages['node_modules/wrangler'].version);assert.ok(lock.packages['node_modules/wrangler'].resolved.startsWith('https://registry.npmjs.org/'))});
+test('installed Wrangler starts without install scripts',()=>{const result=spawnSync(process.execPath,[resolveWrangler(process.cwd()),'--version'],{encoding:'utf8',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/4\.160\.0/)});
+test('resolver uses package metadata in a path with spaces and accents',()=>{const root=mkdtempSync(path.join(tmpdir(),'Jamal Serviços '));try{mkdirSync(path.join(root,'node_modules/wrangler/cli'),{recursive:true});writeFileSync(path.join(root,'package.json'),'{}');writeFileSync(path.join(root,'node_modules/wrangler/package.json'),JSON.stringify({name:'wrangler',bin:{wrangler:'cli/custom-entry.mjs'}}));writeFileSync(path.join(root,'node_modules/wrangler/cli/custom-entry.mjs'),'console.log("fixture-cli-ok")');const result=spawnSync(process.execPath,[resolveWrangler(root)],{encoding:'utf8'});assert.equal(result.status,0);assert.match(result.stdout,/fixture-cli-ok/)}finally{rmSync(root,{recursive:true,force:true})}});
+test('local links in a lockfile are rejected before publication',()=>{const root=mkdtempSync(path.join(tmpdir(),'jamal-lock-'));try{writeFileSync(path.join(root,'package-lock.json'),JSON.stringify({packages:{'node_modules/wrangler':{link:true,resolved:'../../../machine-specific/path'}}}));assert.throws(()=>validateLock(root),/referência local/)}finally{rmSync(root,{recursive:true,force:true})}});

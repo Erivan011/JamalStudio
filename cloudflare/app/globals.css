@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #070b10;
+  --bg-elevated: #0b1119;
+  --side: #090e15;
+  --panel: #0e1621;
+  --panel-hover: #131e2d;
+  --panel-subtle: #111b27;
+  --line: #1e2d3d;
+  --line-strong: #2b4056;
+  --text: #f0f6fc;
+  --text-secondary: #b6c6d6;
+  --muted: #7e95ab;
+  --cyan: #38f2d7;
+  --cyan-dim: rgba(56, 242, 215, 0.14);
+  --violet: #a78bfa;
+  --violet-dim: rgba(167, 139, 250, 0.14);
+  --kick: #53fc18;
+  --tiktok: #ff2c55;
+  --instagram: #e1306c;
+  --amber: #fbbf24;
+  --radius: 16px;
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at 80% 0%, rgba(56, 242, 215, 0.06), transparent 45%),
+              radial-gradient(circle at 20% 100%, rgba(167, 139, 250, 0.05), transparent 45%),
+              var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+  color: inherit;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.access {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 22px;
+  padding: 30px;
+  text-align: center;
+}
+
+.access p {
+  color: var(--muted);
+}
+
+.access .brandmark {
+  width: 60px;
+  height: 65px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #38f2d7, #14b8a6);
+  color: #04241e;
+  display: grid;
+  place-items: center;
+  font-size: 38px;
+  font-weight: 900;
+  font-style: italic;
+  box-shadow: 0 0 40px rgba(56, 242, 215, 0.25);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #38f2d7, #20c9b0);
+  color: #04231e;
+  border: 1px solid #5efce4;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 11px 16px;
+  box-shadow: 0 6px 20px rgba(56, 242, 215, 0.2);
+  transition: all 0.18s ease;
+}
+
+.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 26px rgba(56, 242, 215, 0.32);
+}
+
+.install-app {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 18px;
+  background: #102a2e;
+  border-bottom: 1px solid #1f4d53;
+  color: #d8fdf7;
+  font-size: 13px;
+}
+
+.install-app button {
+  padding: 7px 13px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.app-install-bar{position:relative;z-index:45;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 24px;background:#10292d;border-bottom:1px solid #285055;padding:10px 18px;color:#d8fdf7}.app-install-bar>div:first-child{display:flex;flex-direction:column;gap:3px;font-size:12px}.app-install-bar b{letter-spacing:1px}.app-install-bar .primary{font-size:12px;padding:8px 13px}.app-install-help{flex-basis:100%;max-width:720px;padding:14px;background:#0b171e;border:1px solid #284452;border-radius:12px;font-size:13px;line-height:1.65}.app-install-help p{margin:10px 0}.connection-banner{position:relative;z-index:50;background:#462c24;border-bottom:1px solid #986444;padding:12px 20px;color:#ffe1c3;text-align:center;font-size:13px}
+.app-install-bar{position:sticky;top:0}
+@media(min-width:1024px){body aside{top:var(--pwa-offset,0px)!important}}
+@media(max-width:1023px){
+ body aside nav{position:fixed;bottom:0;left:0;right:0;z-index:55;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;overflow:hidden;background:#0c121a;border-top:1px solid #28404b;padding:7px 4px max(7px,env(safe-area-inset-bottom));box-shadow:0 -8px 24px #0004}
+ body aside nav button{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:7px 2px;font-size:9px;line-height:1.2;border-radius:8px;white-space:normal;text-align:center}
+ body aside nav button>svg{width:18px;height:18px;flex-shrink:0}
+ body aside nav button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ body main{padding-bottom:90px}
+}
+@media(max-width:1023px){body aside nav button>span+span{display:none}body aside>div:has(>nav){padding:0}}
