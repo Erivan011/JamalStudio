@@ -27,6 +27,7 @@ async function handle(r:Request){const path=new URL(r.url).pathname;
   if(path==='/api/live'&&r.method==='GET')return live.GET(r);
   if(path==='/api/channels'&&r.method==='GET')return channels.GET();
   if(path==='/api/generator'){if(r.method==='GET')return generator.GET();if(r.method==='POST')return generator.POST(r)}
+  if(path==='/api/generator/file'&&r.method==='DELETE')return media.DELETE(r);
   if(path==='/api/generator/file'&&['GET','HEAD'].includes(r.method))return media.GET(r);
   if(path.startsWith('/api/'))return json({error:'Rota não encontrada.'},404);
   return env.ASSETS.fetch(r);

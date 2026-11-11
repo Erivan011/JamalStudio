@@ -25,7 +25,7 @@ Depois de entrar, clique em **Conectar Metricool**, autorize a leitura e use **B
 | Coletor | Cron da Cloudflare a cada cinco minutos, também com o painel fechado |
 | Atualização manual | Botão para consultar a integração; uma consulta por minuto |
 | Visualizações e comunidade | Valores fornecidos pela fonte, com data de consulta e estado da coleta |
-| Cortes | Fila, acompanhamento, revisão, aprovação, reprodução e download dos arquivos recebidos |
+| Cortes | Fila, acompanhamento, reprodução e download privados dos MP4 recebidos; armazenamento em blocos na base D1, com teto de 300 MB para os vídeos |
 | Executor de vídeo | Código incluído; precisa de hospedagem própria com FFmpeg/OCR para gerar novos cortes |
 
 ## O que significa atualização automática
@@ -85,7 +85,7 @@ O código do executor está em [executor-cortes](cloudflare/executor-cortes/READ
 
 O detector incluído usa o HUD do Fortnite. Os candidatos mantêm o formato original e precisam ser revisados; não existe garantia de encontrar todas as eliminações ou escolher automaticamente todas as melhores jogadas. Outros jogos precisam de um detector adequado.
 
-A publicação do painel não hospeda esse processo pesado dentro do Workers. Para ativá-lo, ainda é necessário definir a hospedagem do executor, o armazenamento de vídeos e seus segredos. A opção permanece desativada até essa implantação real.
+A publicação do painel não hospeda o processo pesado dentro do Workers. O envio de vídeos usa D1, sem ativar R2, com limite rígido de 300 MB para MP4s e exclusão manual dos clipes antigos. Isso resolve o armazenamento, mas não hospeda o executor: a análise permanece desativada até a implantação do processo FFmpeg/OCR.
 
 ## Estrutura
 

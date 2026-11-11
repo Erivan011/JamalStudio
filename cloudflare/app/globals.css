@@ -171,3 +171,53 @@ p {
  body main{padding-bottom:90px}
 }
 @media(max-width:1023px){body aside nav button>span+span{display:none}body aside>div:has(>nav){padding:0}}
+
+/* Compact layout for the clip studio on phones */
+.generator-panel{padding:clamp(12px,3vw,20px)}
+.generator-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.generator-heading h2,.generator-section-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750}
+.generator-heading>span,.generator-count{font-size:12px;color:#9db2c6}
+.generator-count{min-width:25px;height:25px;border:1px solid #2b4056;border-radius:999px;display:grid;place-items:center}
+.generator-alert,.generator-notice,.generator-inline-warning{padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.45}
+.generator-alert{border:1px solid #7f1d1d;background:#450a0a66}
+.generator-notice{border:1px solid #0f766e;background:#042f2e66}
+.generator-inline-warning{border:1px solid #92400e;background:#451a0366;color:#fde68a}
+.generator-input{border:1px solid #334155;border-radius:10px;background:#090e15;padding:10px 12px;color:white;font-size:14px;min-height:42px}
+.generator-field{font-size:11px;color:#9db2c6}
+.generator-field .generator-input{padding:8px;min-height:38px}
+.generator-quiet{display:inline-flex;align-items:center;gap:7px;color:#a8f5e7;font-size:12px;padding:6px 0}
+.generator-help{font-size:12px;color:#9db2c6}
+.generator-help summary,.generator-tasks summary{cursor:pointer;font-weight:650;color:#d5e3ef}
+.generator-help p{padding-top:8px;line-height:1.5}
+.generator-player-wrap{overflow:hidden;border:1px solid #243444;border-radius:12px;background:#05080c}
+.generator-player{display:block;width:100%;max-height:56vh;background:#000;object-fit:contain}
+.generator-playing{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:9px 11px;font-size:12px}
+.generator-playing b{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.generator-playing span{white-space:nowrap;color:#9db2c6}
+.generator-clip-list{display:grid;gap:8px}
+.generator-clip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border:1px solid #253447;border-radius:12px;padding:8px;background:#0a121b}
+.generator-clip.is-selected{border-color:#38f2d7;box-shadow:0 0 0 1px #38f2d722}
+.generator-clip-main{min-width:0;display:flex;align-items:center;gap:10px;text-align:left}
+.generator-play-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:#123a3a;color:#59f1dc}
+.generator-clip-copy{min-width:0;display:grid;gap:3px}
+.generator-clip-copy b{font-size:12px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.generator-clip-copy small{font-size:10px;color:#91a5ba}
+.generator-clip-actions{display:flex;align-items:center;gap:7px}
+.generator-clip-actions a,.generator-clip-actions button{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:8px;padding:0 7px;color:#76f0dd;font-size:11px;background:#0c1a22}
+.generator-clip-actions button.danger{color:#fda4af;background:#271317}
+.generator-empty{display:grid;justify-items:center;gap:7px;text-align:center;padding:20px 12px;color:#9db2c6;font-size:12px;line-height:1.45}
+.generator-empty svg{color:#59dbc9}.generator-empty b{color:#e2e8f0;font-size:13px}
+.generator-job{display:grid;gap:7px;border:1px solid #253447;border-radius:10px;padding:10px}
+.generator-tasks{padding:12px}
+@media(max-width:640px){
+ .generator{gap:10px!important}
+ .generator-panel{border-radius:14px!important;padding:12px!important}
+ .generator-section-title,.generator-heading h2{font-size:15px}
+ .generator-clip{grid-template-columns:minmax(0,1fr);gap:7px}
+ .generator-clip-actions{justify-content:flex-end;border-top:1px solid #1e2d3d;padding-top:6px}
+ .generator-clip-actions a,.generator-clip-actions button{flex:1;min-height:36px}
+ .generator-clip-actions button.danger{flex:0 0 40px}
+ .generator-player{max-height:42vh}
+ .generator-playing{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .generator-inline-warning{font-size:11px}
+}
