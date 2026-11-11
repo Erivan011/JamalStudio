@@ -20,7 +20,7 @@ O painel publicado é privado e exige o login do proprietário. O repositório c
 
 A interface do gerador e o armazenamento privado dos vídeos estão implementados no código. A geração dos cortes ainda depende de hospedar o executor FFmpeg/OCR fora do Worker. O painel não inicia esse processamento até o executor ser configurado. Os MP4s enviados usam D1 com limite de 300 MB para vídeos, sem ativar R2.
 
-Alterações no GitHub **não atualizam automaticamente** o Worker da Cloudflare. Para publicar, use a pasta de instalação existente, preservando `wrangler.json` e `.deploy`.
+O repositório inclui publicação automática por GitHub Actions e token da Cloudflare. O fluxo só executa após configurar o segredo e a variável de ativação; sua presença no GitHub não confirma uma implantação. Veja [PUBLICACAO_AUTOMATICA.md](docs/PUBLICACAO_AUTOMATICA.md).
 
 ## Tecnologias
 
@@ -50,6 +50,9 @@ archive/legacy/        Pacote ZIP antigo preservado como histórico
 Arquivos de build, como `dist/`, `dist-worker/` e `integridade.json`, são gerados pela compilação e ficam fora do Git.
 
 ## Atualizar e publicar
+
+Para atualizar pela nuvem, siga o [guia de ativação do GitHub Actions](docs/PUBLICACAO_AUTOMATICA.md). Depois de ativado, cada push para `main` que altere `cloudflare/` compila e publica no Worker existente. Confira o resultado em **Actions**. O fluxo preserva os segredos existentes e aplica as migrações pendentes do D1.
+
 
 No Windows, use a mesma pasta da instalação publicada para preservar a identificação da conta e do banco. Execute `cloudflare/PUBLICAR_NO_WINDOWS.cmd`. O instalador aplica as migrações pendentes, compila os arquivos e envia a versão à sua conta Cloudflare.
 
