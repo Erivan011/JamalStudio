@@ -7,7 +7,7 @@ job_path=Path(sys.argv[1]);folder=job_path.parent;job=json.loads(job_path.read_t
 def status(message,progress=None):
  temp=folder/'progress.tmp';temp.write_text(json.dumps({'message':message,'progress':progress},ensure_ascii=False),encoding='utf-8');temp.replace(folder/'progress.json')
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-only-v1'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v2'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -28,18 +28,34 @@ try:
    original_say(message,level)
    if 'http' not in str(message).lower():status(str(message)[-350:])
   engine.say=report
-  import numpy as np
-  events,_=engine.scan_events(src,duration,np.zeros(int(duration)+1,dtype=np.float32),np.zeros(int(duration)+1,dtype=np.float32),folder,cfg)
+  try:
+   db,flux=engine.audio_measures(src,folder/'audio_v6_cache.npz',duration)
+  except Exception as audio_error:
+   # Áudio ajuda a pontuar o contexto, mas nunca confirma um abate. Se a live
+   # não tiver uma faixa de áudio legível, os eventos confirmados pelo HUD
+   # continuam válidos e seguem para revisão.
+   print('Análise de áudio indisponível; os abates continuarão sendo confirmados pelo HUD:',str(audio_error)[:180],flush=True)
+   import numpy as np
+   db=np.zeros(int(duration)+1,dtype=np.float32);flux=np.zeros(int(duration)+1,dtype=np.float32)
+  events,_=engine.scan_events(src,duration,db,flux,folder,cfg)
   approved,review,extra=engine.build_clips(events,duration,cfg)
-  candidates=[]
   personal_counter=[row for row in review+extra if row.get('motivo')=='Contador pessoal confirmado em 3 quadros']
-  for row in approved+personal_counter:
+  ranked=sorted(approved+personal_counter,key=lambda row:(row.get('tipo')=='VITORIA',int(row.get('kills',0)),float(row.get('combate',0))),reverse=True)
+  candidates=[]
+  for row in ranked:
    instant=float(row.get('instante',row.get('inicio',0)))
    if not any(abs(instant-float(other.get('instante',other.get('inicio',0))))<3 for other in candidates):candidates.append(row)
    if len(candidates)>=job['options']['maxClips']:break
   assets=[]
   for index,row in enumerate(candidates):
-   instant=float(row.get('instante',row.get('inicio',0)));start=max(0,instant-job['options']['preRoll']);end=min(duration,instant+job['options']['postRoll'])
+   instant=float(row.get('instante',row.get('inicio',0)))
+   # O detector já calculou o começo/fim do confronto. Antes, o runner ignorava
+   # esses limites e recortava só 8 s antes/depois do contador aparecer, muitas
+   # vezes deixando o abate fora do vídeo. Mantemos o maior contexto entre os
+   # limites do evento e os valores escolhidos no painel.
+   event_start=float(row.get('inicio',instant));event_end=float(row.get('fim',instant))
+   start=max(0,min(event_start,instant-job['options']['preRoll']))
+   end=min(duration,max(event_end,instant+job['options']['postRoll']))
    if end-start<.1:continue
    file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(index)))
    target=folder/(file_id+'.mp4');status(f'Exportando candidato {index+1} de {len(candidates)}.',index/len(candidates)*100)
@@ -52,3 +68,4 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes validados exportados.',100)
 except Exception as error:
  status(f'Falha no motor local: {type(error).__name__}: {str(error)[-280:]}');raise
+

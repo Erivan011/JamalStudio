@@ -64,11 +64,25 @@ export async function collectMetrics(){
  try{await env.DB.prepare("INSERT INTO channel_owner(id,owner) VALUES(1,'owner') ON CONFLICT(id) DO NOTHING").run();const query=await mcpClient(await accessToken()),to=new Date().toISOString(),from=new Date(Date.now()-29*86400000).toISOString();
   for(const network of ['Instagram','TikTok'] as const){const stamp=new Date().toISOString();try{
    const fields=network==='Instagram'?['IGRE01','IGRE06','IGRE03','IGRE23','IGRE10','IGRE07','IGRE21','IGRE26','IGRE24']:['TKPO01','TKPO03','TKPO05','TKPO07','TKPO08','TKPO09','TKPO10','TKPO06','TKPO15','TKPO13'];const rows=await query(fields,from,to),normalized=normalizePosts(network,rows,stamp);if(rows.length&&!normalized.posts.length)throw Error('A fonte retornou vídeos com formato incompatível.');
-   let followers=null,gained=null,lost=null;let message=normalized.posts.length?'Consulta automática. O horário interno de atualização das contagens não foi informado pela fonte.':'A fonte retornou a lista de vídeos vazia. Os números antigos não são contagens atuais.';
-   if(normalized.posts.length){try{const evolution=await query(network==='Instagram'?['IGEV01','IGEV43','IGEV44']:['TKEV07','TKEV16','TKEV17'],from,to);const ordered=evolution.slice().sort((a,b)=>String(a.at(-1)).localeCompare(String(b.at(-1))));const last=ordered.filter(r=>metricNumber(r[0])!==null).at(-1);followers=last?metricNumber(last[0]):null;const sum=(at:number)=>{const values=ordered.map(r=>metricNumber(r[at])).filter((n):n is number=>n!==null);return values.length?values.reduce((a,b)=>a+b,0):null};gained=sum(1);lost=sum(2);if(last)message+=` Seguidores: dado de ${metricDate(last.at(-1))||'data não informada'}. Ganhos e perdas no período de 30 dias.`;}catch{message+=' A evolução de seguidores não ficou disponível nesta consulta.'}}
-   const payload:ChannelSnapshot={network,status:normalized.posts.length?'available':'empty',source:'Metricool OAuth',checkedAt:stamp,sourceAsOf:null,message,followers,gained,lost,posts:normalized.posts};const raw=JSON.stringify(payload),bytes=encoder.encode(raw);const response=await ingestChannels(new Request('https://collector.internal/',{method:'POST',headers:{'Content-Length':String(bytes.byteLength)},body:bytes}));if(!response.ok)throw Error('Não foi possível salvar a coleta.');await upsertClips(normalized.clips);
+   let followers:number|null=null,gained:number|null=null,lost:number|null=null,sourceAsOf:string|null=null;let evolutionMessage='';
+   // Seguidores são consultados independentemente da lista de posts: uma fonte
+   // pode não devolver publicações e ainda assim ter evolução válida da conta.
+   try{
+    const evolution=await query(network==='Instagram'?['IGEV01','IGEV43','IGEV44']:['TKEV07','TKEV16','TKEV17'],from,to);
+    const dated=evolution.map(row=>({row,day:metricDate(row.at(-1))})).sort((a,b)=>(a.day||'').localeCompare(b.day||''));
+    const last=[...dated].reverse().find(item=>item.day&&metricNumber(item.row[0])!==null);
+    if(last){followers=metricNumber(last.row[0]);sourceAsOf=`${last.day}T12:00:00.000Z`;}
+    const sum=(at:number)=>{const values=dated.map(item=>metricNumber(item.row[at])).filter((n):n is number=>n!==null);return values.length?values.reduce((a,b)=>a+b,0):null};
+    gained=sum(1);lost=sum(2);
+    if(followers!==null)evolutionMessage=`Seguidores informados pela Metricool em ${last?.day}. Ganhos e perdas acumulados no período consultado.`;
+    else evolutionMessage='A Metricool não informou um total de seguidores nesta consulta.';
+   }catch{evolutionMessage='A evolução de seguidores não foi disponibilizada nesta consulta.';}
+   const status=normalized.posts.length||followers!==null?'available':'empty';
+   const message=[normalized.posts.length?'Posts e visualizações consultados na Metricool.':'A fonte não retornou posts nesta consulta.',evolutionMessage,'A rede pode atualizar as métricas com atraso.'].join(' ');
+   const payload:ChannelSnapshot={network,status,source:'Metricool OAuth',checkedAt:stamp,sourceAsOf,message,followers,gained,lost,posts:normalized.posts};const raw=JSON.stringify(payload),bytes=encoder.encode(raw);const response=await ingestChannels(new Request('https://collector.internal/',{method:'POST',headers:{'Content-Length':String(bytes.byteLength)},body:bytes}));if(!response.ok)throw Error('Não foi possível salvar a coleta.');await upsertClips(normalized.clips);
   }catch(e){const message=(e as Error).message.slice(0,300);failures.push(`${network}: ${message}`);const raw=JSON.stringify({network,status:'error',source:'Metricool OAuth',checkedAt:stamp,sourceAsOf:null,message,followers:null,gained:null,lost:null,posts:[]}),bytes=encoder.encode(raw);await ingestChannels(new Request('https://collector.internal/',{method:'POST',headers:{'Content-Length':String(bytes.byteLength)},body:bytes}));}}
   await env.DB.prepare('UPDATE metricool_status SET last_success=COALESCE(?,last_success),error=? WHERE id=1').bind(failures.length?null:new Date().toISOString(),failures.length?failures.join(' '):null).run();return {ok:!failures.length,message:failures.length?failures.join(' '):'Coleta concluída. Valores vazios foram preservados como indisponíveis.'};
  }catch(e){const message=(e as Error).message.slice(0,300);await env.DB.prepare('UPDATE metricool_status SET error=? WHERE id=1').bind(message).run();return {ok:false,message};}
  finally{await env.DB.prepare('UPDATE metricool_status SET lease_until=0 WHERE id=1').run()}
 }
+

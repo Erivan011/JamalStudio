@@ -554,3 +554,47 @@ body { line-height: 1.5; }
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Keep dense social metrics and long labels inside the phone viewport. */
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+}
+html,
+body {
+  overflow-x: clip;
+}
+.dashboard-shell,
+.dashboard-main,
+.dashboard-content,
+.dashboard-content > *,
+.dashboard-content section,
+.dashboard-content article,
+.generator,
+.generator > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.dashboard-content p,
+.dashboard-content h1,
+.dashboard-content h2,
+.dashboard-content h3,
+.generator p,
+.generator a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .dashboard-content { padding-inline: 10px !important; }
+  .dashboard-topbar { gap: 8px; }
+  .dashboard-topbar > div:first-child { min-width: 0; }
+  .dashboard-topbar > div:first-child strong { max-width: 42vw; }
+  .dashboard-content .grid { min-width: 0; }
+  .dashboard-content [class*="flex"] { min-width: 0; }
+  .dashboard-content button { max-width: 100%; }
+  .generator-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .generator-field { min-width: 0; }
+  .generator-job-url { overflow-wrap: anywhere; }
+}
+

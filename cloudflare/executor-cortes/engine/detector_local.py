@@ -54,7 +54,8 @@ def clips(j,events,duration,cfg):
         # Multikills podem ser creditadas ao finalizar inimigos derrubados;
         # mais contexto preserva o confronto que levou ao resultado.
         pre=35 if row['kills']>=2 or row['tipo']=='VITORIA' else 20
-        original_first=max(0,row['inicio']+(25 if row['tipo']=='VITORIA' else 14))
+        base_padding=47 if row['tipo']=='VITORIA' else 24 if row['kills']>=2 else 30
+        original_first=max(0,row['inicio']+base_padding)
         row['inicio']=round(max(0,original_first-pre),2)
         row['motivo']='Contador pessoal confirmado em 3 quadros' if row['kills'] else 'Vitoria confirmada em quadros distintos'
     return auto,review,extra
@@ -66,7 +67,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
     limit=min(duration,float(cfg.get('amostra_minutos',duration/60))*60)
     rois={'status':[.32,0,.82,.18],'kill':[.24,.64,.82,.87],'win':[.18,.08,.86,.43],
           'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])}
-    stamp={'v':'9.3-single-step-confirmation','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'9.4-gap-tolerant-multikill-window','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -85,18 +86,31 @@ def scan(j,src,duration,db,flux,folder,cfg):
             pending=[];base=None;candidate=None;streak=0;return
         value=row.get('counter')
         if value is None:
-            candidate=None;candidate_sec=None;streak=0;last_count_sec=-1
+            # OCR às vezes perde um quadro mesmo com o contador visível. Um
+            # único vazio não deve apagar uma confirmação em andamento.
+            if last_count_sec<0 or sec-last_count_sec>interval*2.5:
+                candidate=None;candidate_sec=None;streak=0;last_count_sec=-1
         else:
-            if last_count_sec>=0 and sec-last_count_sec>interval*1.75: candidate=None;streak=0
+            if last_count_sec>=0 and sec-last_count_sec>interval*2.5: candidate=None;streak=0
             last_count_sec=sec
             if value==candidate:streak+=1
             else:candidate=value;streak=1;candidate_sec=sec
             if streak>=3:
-                if base is not None and value-base==1:
-                    events.append(j.Event(candidate_sec,'ELIMINACAO',f'CONTADOR PESSOAL {base} -> {value} (abate confirmado)',0,row.get('evidence','')))
+                delta=value-base if base is not None else 0
+                combat=j.activity_at(candidate_sec,db,flux)
+                if delta==1:
+                    events.append(j.Event(candidate_sec,'ELIMINACAO',f'CONTADOR PESSOAL {base} -> {value} (abate confirmado)',combat,row.get('evidence','')))
                     j.say(f'[ABATE CONFIRMADO] {j.seconds(candidate_sec)} | contador pessoal {base} -> {value}')
-                elif base is not None and value-base>1:
-                    j.say(f'[CONTADOR IGNORADO] salto de {base} para {value}; sem evidência suficiente para atribuir vários abates.')
+                elif delta==2:
+                    # Dois abates confirmados pelo contador são agrupados num
+                    # único confronto; não inventamos instantes separados.
+                    for kill in range(1,3):
+                        events.append(j.Event(candidate_sec,'ELIMINACAO',f'CONTADOR PESSOAL {base} -> {value} (abate {kill}/2 confirmado)',combat,row.get('evidence','')))
+                    j.say(f'[MULTIKILL CONFIRMADO] {j.seconds(candidate_sec)} | contador pessoal {base} -> {value}; um trecho agrupado')
+                elif delta>2:
+                    # Saltos maiores que 2 costumam ser erro de leitura do HUD;
+                    # atualizamos a referência sem produzir cortes falsos.
+                    j.say(f'[CONTADOR IGNORADO] salto de {base} para {value}; diferença acima do limite confiável de 2.')
                 base=value
         for found in row['found']:
             found={**found,'sec':sec,'evidence':row.get('evidence','')}
@@ -181,3 +195,4 @@ def scan(j,src,duration,db,flux,folder,cfg):
     finally:
         if cap is not None:cap.release()
     return sorted(events,key=lambda e:e.sec),[]
+
