@@ -94,7 +94,7 @@ def execute(api,job):
    api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
    api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))},retries=6,timeout=90)
   if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
-  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} candidatos enviados. Revise antes de publicar.'});completed=True
+  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} cortes validados enviados. Revise antes de publicar.' if clips else 'Análise concluída sem cortes aprovados. Nenhum MP4 foi enviado.'});completed=True
  except KeyboardInterrupt:
   if process:terminate(process)
   if output_thread:output_thread.join(timeout=2)
