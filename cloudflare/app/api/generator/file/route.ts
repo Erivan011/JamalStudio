@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {byteRange,uploadBytes} from '@/lib/media';
+import {byteRange} from '@/lib/media';
 import {z} from 'zod';
 import {getChatGPTUser} from '../../../chatgpt-auth';
 import {db,json,worker,claimed,uuid} from '@/lib/generator';
@@ -7,6 +7,28 @@ export const dynamic='force-dynamic';
 const MAX=25*1024*1024,CHUNK=1_000_000,CLIP_BUDGET=300*1024*1024;
 const metadata=z.object({id:uuid,jobId:uuid,claim:uuid,title:z.string().min(1).max(180),start:z.number().min(0).max(86400),end:z.number().min(0).max(86400),duration:z.number().min(0.1).max(120)}).strict().refine(x=>x.end>x.start);
 const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
+async function storeChunks(request:Request,id:string,owner:string,length:number){
+ const reader=request.body?.getReader();if(!reader)throw Error('Arquivo vazio.');
+ let received=0,index=0,used=0,firstCount=0,pending=new Uint8Array(CHUNK),first=new Uint8Array(8),batch=[];
+ const flushBatch=async()=>{if(batch.length){await db().batch(batch);batch=[]}};
+ try{
+  while(true){
+   const {done,value}=await reader.read();if(done)break;
+   if(received+value.byteLength>length)throw Error('Arquivo maior que o tamanho informado.');
+   if(firstCount<8){const n=Math.min(8-firstCount,value.byteLength);first.set(value.subarray(0,n),firstCount);firstCount+=n;if(firstCount===8&&String.fromCharCode(...first.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');}
+   received+=value.byteLength;
+   for(let offset=0;offset<value.byteLength;){
+    const n=Math.min(CHUNK-used,value.byteLength-offset);pending.set(value.subarray(offset,offset+n),used);used+=n;offset+=n;
+    if(used===CHUNK){batch.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(id,owner,index++,pending));pending=new Uint8Array(CHUNK);used=0;if(batch.length>=4)await flushBatch();}
+   }
+  }
+  if(received!==length)throw Error('Arquivo incompleto.');
+  if(firstCount<8||String.fromCharCode(...first.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');
+  if(used)batch.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(id,owner,index++,pending.slice(0,used)));
+  await flushBatch();
+ }catch(error){await reader.cancel().catch(()=>{});throw error;}
+ finally{reader.releaseLock();}
+}
 export async function POST(request:Request){try{
  const device=await worker(request);if(!device)return json({error:'Conector não autorizado.'},401);
  const length=Number(request.headers.get('content-length')||0);if(!Number.isInteger(length)||length<100||length>MAX)return json({error:'Cada MP4 deve ter no máximo 25 MB.'},413);
@@ -16,21 +38,22 @@ export async function POST(request:Request){try{
  const existing=await db().prepare('SELECT id,owner,job_id,size,r2_key FROM generator_clips WHERE id=?').bind(data.id).first<{id:string;owner:string;job_id:string;size:number;r2_key:string}>();
  if(existing&&(existing.owner!==device.owner||existing.job_id!==data.jobId))return json({error:'O ID do vídeo já está em uso.'},409);
  const count=await db().prepare('SELECT COUNT(*) AS n FROM generator_clips WHERE job_id=? AND owner=?').bind(data.jobId,device.owner).first<{n:number}>();if(!existing&&(count?.n||0)>=30)return json({error:'Limite de 30 arquivos por tarefa.'},409);
- const bytes=await uploadBytes(request.body,length,MAX);if(bytes.byteLength!==length||bytes.byteLength>MAX)return json({error:'Tamanho do arquivo inválido.'},413);
- if(String.fromCharCode(...new Uint8Array(bytes).slice(4,8))!=='ftyp')return json({error:'Envie um MP4 válido.'},400);
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
+ const expected=Math.ceil(length/CHUNK);
+ if(existing&&existing.size===length){
+  if(!existing.r2_key.startsWith('d1:')){void request.body?.cancel();return json({id:data.id,storage:'R2',size:length,alreadyStored:true});}
+  const saved=await db().prepare('SELECT COUNT(*) AS n FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).first<{n:number}>();
+  if((saved?.n||0)===expected){void request.body?.cancel();return json({id:data.id,storage:'D1',size:length,alreadyStored:true});}
+ }
  const used=await db().prepare('SELECT COALESCE(SUM(size),0) AS total FROM generator_clips WHERE owner=? AND id<>?').bind(device.owner,data.id).first<{total:number}>();
  if((used?.total||0)+length>CLIP_BUDGET)return json({error:'Limite gratuito de 300 MB para vídeos atingido. Exclua clipes antigos no painel e tente novamente.'},507);
- const statements=[];
- if(existing)statements.push(db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner));
- for(let offset=0,index=0;offset<bytes.byteLength;offset+=CHUNK,index++){
-  const part=bytes.slice(offset,Math.min(offset+CHUNK,bytes.byteLength));
-  statements.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(data.id,device.owner,index,part));
- }
- statements.push(db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET size=excluded.size,duration=excluded.duration WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,bytes.byteLength,'d1:'+data.id,Date.now()));
- await db().batch(statements);
+ if(existing)await db().batch([db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner),db().prepare('DELETE FROM generator_clips WHERE id=? AND owner=?').bind(data.id,device.owner)]);
+ else await db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).run();
+ await storeChunks(request,data.id,device.owner,length);
+ if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
+ await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
  if(existing?.r2_key&&!existing.r2_key.startsWith('d1:'))try{await env.BUCKET?.delete(existing.r2_key)}catch{}
- return json({id:data.id,storage:'D1',size:bytes.byteLength,remaining:CLIP_BUDGET-(used?.total||0)-length});
+ return json({id:data.id,storage:'D1',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
  }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId},503)}}
 export async function GET(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{
  const url=new URL(request.url),id=uuid.safeParse(url.searchParams.get('id'));if(!id.success)return json({error:'Arquivo inválido.'},400);
