@@ -15,13 +15,27 @@ def load_config():
  return cfg
 class Api:
  def __init__(self,cfg):self.cfg=cfg
- def request(self,path,data,extra=None):
+ def request(self,path,data,extra=None,retries=4,timeout=60):
   headers={'Content-Type':'application/json','User-Agent':'JamalExecutor/1.0','X-Jamal-Device':self.cfg['deviceToken']}
   headers.update(extra or {})
   raw=json.dumps(data).encode() if isinstance(data,dict) else data
-  req=urllib.request.Request(self.cfg['site']+path,data=raw,headers=headers,method='POST')
-  with OPENER.open(req,timeout=120) as res:return json.load(res)
- def action(self,data):return self.request('/api/generator/worker',data)
+  retryable={408,425,429,500,502,503,504}
+  for attempt in range(retries+1):
+   req=urllib.request.Request(self.cfg['site']+path,data=raw,headers=headers,method='POST')
+   try:
+    with OPENER.open(req,timeout=timeout) as res:return json.load(res)
+   except urllib.error.HTTPError as error:
+    if error.code not in retryable or attempt>=retries:raise
+    try:
+     retry_after=float(error.headers.get('Retry-After',''))
+     delay=max(0,min(30,retry_after))
+    except (TypeError,ValueError):delay=min(20,2**attempt)
+    error.close();time.sleep(delay)
+   except (urllib.error.URLError,TimeoutError,ConnectionError,OSError):
+    if attempt>=retries:raise
+    time.sleep(min(20,2**attempt))
+  raise RuntimeError('A comunicação falhou após as tentativas temporárias.')
+ def action(self,data,**kwargs):return self.request('/api/generator/worker',data,**kwargs)
 def terminate(process):
  if process.poll() is not None:return
  if os.name=='nt':subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
@@ -41,7 +55,7 @@ def execute(api,job):
    try:
     try:progress=json.loads((folder/'progress.json').read_text(encoding='utf-8'))
     except (FileNotFoundError,ValueError):progress={'message':'Motor local em execução.','progress':None}
-    result=api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':str(progress['message'])[:450],'progress':progress.get('progress')})
+    result=api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':str(progress['message'])[:450],'progress':progress.get('progress')},retries=2,timeout=15)
     if not result.get('active'):cancelled.set();return
     failures=0
    except urllib.error.HTTPError as error:
@@ -81,9 +95,13 @@ def execute(api,job):
  except Exception as error:
   if process:terminate(process)
   if output_thread:output_thread.join(timeout=2)
-  try:api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':False,'message':str(error)[:450]})
-  except Exception:pass
-  print('Tarefa não concluída:',str(error))
+  transient=(isinstance(error,urllib.error.HTTPError) and error.code in (408,425,429,500,502,503,504)) or isinstance(error,(urllib.error.URLError,TimeoutError,ConnectionError,OSError))
+  if transient:
+   print('Comunicação temporariamente indisponível; a tarefa será retomada sem ser marcada como falha:',str(error))
+  else:
+   try:api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':False,'message':str(error)[:450]})
+   except Exception:pass
+   print('Tarefa não concluída:',str(error))
  finally:
   finished.set();thread.join(timeout=2)
   if completed:shutil.rmtree(folder,ignore_errors=True)

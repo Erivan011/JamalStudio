@@ -66,7 +66,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
     limit=min(duration,float(cfg.get('amostra_minutos',duration/60))*60)
     rois={'status':[.32,0,.82,.18],'kill':[.24,.64,.82,.87],'win':[.18,.08,.86,.43],
           'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])}
-    stamp={'v':'9.2-counter-icon','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'9.3-single-step-confirmation','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -84,16 +84,19 @@ def scan(j,src,duration,db,flux,folder,cfg):
         if sec<=blocked_until:
             pending=[];base=None;candidate=None;streak=0;return
         value=row.get('counter')
-        if value is not None:
-            if sec-last_count_sec>5: candidate=None;streak=0
+        if value is None:
+            candidate=None;candidate_sec=None;streak=0;last_count_sec=-1
+        else:
+            if last_count_sec>=0 and sec-last_count_sec>interval*1.75: candidate=None;streak=0
             last_count_sec=sec
             if value==candidate:streak+=1
             else:candidate=value;streak=1;candidate_sec=sec
             if streak>=3:
-                if base is not None and 0<value-base<=4:
-                    for number in range(base+1,value+1):
-                        events.append(j.Event(candidate_sec,'ELIMINACAO',f'CONTADOR PESSOAL {base} -> {value} (kill {number})',0,row.get('evidence','')))
-                    j.say(f'[ELIMINACOES CONFIRMADAS] {j.seconds(candidate_sec)} | contador {base} -> {value}')
+                if base is not None and value-base==1:
+                    events.append(j.Event(candidate_sec,'ELIMINACAO',f'CONTADOR PESSOAL {base} -> {value} (abate confirmado)',0,row.get('evidence','')))
+                    j.say(f'[ABATE CONFIRMADO] {j.seconds(candidate_sec)} | contador pessoal {base} -> {value}')
+                elif base is not None and value-base>1:
+                    j.say(f'[CONTADOR IGNORADO] salto de {base} para {value}; sem evidência suficiente para atribuir vários abates.')
                 base=value
         for found in row['found']:
             found={**found,'sec':sec,'evidence':row.get('evidence','')}

@@ -14,10 +14,15 @@ export async function POST(request:Request){try{
   const claim=crypto.randomUUID();const job=await database.prepare("UPDATE generator_jobs SET status='running',attempts=attempts+1,device_id=?,claim=?,lease_until=?,message='Executor na nuvem iniciou a tarefa.',updated_at=? WHERE id=(SELECT id FROM generator_jobs WHERE owner=? AND attempts<5 AND (status='queued' OR (status='running' AND lease_until<?)) ORDER BY created_at LIMIT 1) RETURNING id,url,options").bind(device.id,claim,now+300000,now,device.owner,now).first<{id:string;url:string;options:string}>();
   return json({job:job?{...job,options:JSON.parse(job.options),claim}:null});
  }
- if(!await claimed(device,data.id,data.claim))return json({error:'Tarefa cancelada, expirada ou assumida por outra sessão.'},409);
  if(data.action==='progress'){
+  if(!await claimed(device,data.id,data.claim))return json({error:'Tarefa cancelada, expirada ou assumida por outra sessão.'},409);
   const updated=await database.prepare("UPDATE generator_jobs SET progress=?,message=?,updated_at=?,lease_until=? WHERE id=? AND owner=? AND device_id=? AND claim=? AND status='running'").bind(data.progress,data.message,now,now+300000,data.id,device.owner,device.id,data.claim).run();
   return json({active:updated.meta.changes===1});
  }
- await database.prepare("UPDATE generator_jobs SET status=?,progress=?,message=?,updated_at=?,lease_until=NULL WHERE id=? AND owner=? AND device_id=? AND claim=? AND status='running'").bind(data.ok?'completed':'failed',data.ok?100:null,data.message,now,data.id,device.owner,device.id,data.claim).run();return json({ok:true});
+ const finalStatus=data.ok?'completed':'failed';
+ const updated=await database.prepare("UPDATE generator_jobs SET status=?,progress=?,message=?,updated_at=?,lease_until=NULL WHERE id=? AND owner=? AND device_id=? AND claim=? AND status='running'").bind(finalStatus,data.ok?100:null,data.message,now,data.id,device.owner,device.id,data.claim).run();
+ if(updated.meta.changes===1)return json({ok:true});
+ const prior=await database.prepare('SELECT status FROM generator_jobs WHERE id=? AND owner=? AND device_id=? AND claim=?').bind(data.id,device.owner,device.id,data.claim).first<{status:string}>();
+ if(prior?.status===finalStatus)return json({ok:true,alreadyFinished:true});
+ return json({error:'Tarefa cancelada, expirada ou assumida por outra sessão.'},409);
  }catch{return json({error:'Falha temporária no processamento da fila.'},503)}}

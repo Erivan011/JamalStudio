@@ -29,7 +29,7 @@ function scanDetails(message:string){
  return match?{scanned:match[1].trim(),events:match[2],elapsed:match[3].trim()}:null;
 }
 export default function Generator({preview,onAdd}:{preview:boolean;onAdd:(clip:Clip)=>Promise<boolean>}){
- const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[pairingToken,setPairingToken]=useState(''),[copied,setCopied]=useState(false),[url,setUrl]=useState(''),[maxClips,setMaxClips]=useState(12),[preRoll,setPreRoll]=useState(12),[postRoll,setPostRoll]=useState(3),[selected,setSelected]=useState<string|null>(null),[adding,setAdding]=useState<string|null>(null);
+ const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[pairingToken,setPairingToken]=useState(''),[copied,setCopied]=useState(false),[url,setUrl]=useState(''),[maxClips,setMaxClips]=useState(12),[preRoll,setPreRoll]=useState(8),[postRoll,setPostRoll]=useState(8),[selected,setSelected]=useState<string|null>(null),[adding,setAdding]=useState<string|null>(null);
  async function refresh(){if(preview)return;try{const r=await fetch('/api/generator',{cache:'no-store'});const d=await r.json() as Data&{error?:string};if(!r.ok)throw Error(d.error||'Falha ao carregar.');setData(d);setError('')}catch(e){setError((e as Error).message)}}
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},5000);return()=>clearInterval(timer)},[preview]);
  useEffect(()=>{if(!data)return;if(!selected||!data.clips.some(c=>c.id===selected))setSelected(data.clips[0]?.id||null)},[data,selected]);
