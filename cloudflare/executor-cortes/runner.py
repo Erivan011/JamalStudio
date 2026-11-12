@@ -32,7 +32,8 @@ try:
   events,_=engine.scan_events(src,duration,np.zeros(int(duration)+1,dtype=np.float32),np.zeros(int(duration)+1,dtype=np.float32),folder,cfg)
   approved,review,extra=engine.build_clips(events,duration,cfg)
   candidates=[]
-  for row in approved:
+  personal_counter=[row for row in review+extra if row.get('motivo')=='Contador pessoal confirmado em 3 quadros']
+  for row in approved+personal_counter:
    instant=float(row.get('instante',row.get('inicio',0)))
    if not any(abs(instant-float(other.get('instante',other.get('inicio',0))))<3 for other in candidates):candidates.append(row)
    if len(candidates)>=job['options']['maxClips']:break
