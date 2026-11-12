@@ -31,7 +31,7 @@ export async function POST(request:Request){try{
  await db().batch(statements);
  if(existing?.r2_key&&!existing.r2_key.startsWith('d1:'))try{await env.BUCKET?.delete(existing.r2_key)}catch{}
  return json({id:data.id,storage:'D1',size:bytes.byteLength,remaining:CLIP_BUDGET-(used?.total||0)-length});
- }catch{return json({error:'Não foi possível receber o vídeo. Confira o limite da base ou tente novamente.'},503)}}
+ }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId},503)}}
 export async function GET(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{
  const url=new URL(request.url),id=uuid.safeParse(url.searchParams.get('id'));if(!id.success)return json({error:'Arquivo inválido.'},400);
  const row=await db().prepare('SELECT r2_key,size FROM generator_clips WHERE id=? AND owner=?').bind(id.data,user.userId).first<{r2_key:string;size:number}>();if(!row)return json({error:'Arquivo não encontrado.'},404);

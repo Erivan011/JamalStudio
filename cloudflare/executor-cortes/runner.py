@@ -7,7 +7,16 @@ job_path=Path(sys.argv[1]);folder=job_path.parent;job=json.loads(job_path.read_t
 def status(message,progress=None):
  temp=folder/'progress.tmp';temp.write_text(json.dumps({'message':message,'progress':progress},ensure_ascii=False),encoding='utf-8');temp.replace(folder/'progress.json')
 try:
- import jamal_v6 as engine
+ results_file=folder/'results.json';assets=[];reused=False
+ if results_file.exists():
+  try:
+   saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips']
+   if isinstance(candidate_assets,list) and all(folder.resolve() in Path(item['path']).resolve().parents and Path(item['path']).suffix.lower()=='.mp4' and Path(item['path']).is_file() for item in candidate_assets):
+    assets=candidate_assets;reused=True
+  except (KeyError,TypeError,ValueError,OSError):assets=[];reused=False
+ if reused:status(f'Retomando envio: {len(assets)} candidatos já exportados.',100)
+ if not reused:
+  import jamal_v6 as engine
  engine.tools_ok(True)
  cfg=engine.read_config();cfg['max_clipes_por_live']=job['options']['maxClips'];cfg['qualidade_analise']=480
  status('Baixando a gravação de análise. A duração depende do tamanho da live.')

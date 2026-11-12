@@ -25,7 +25,13 @@ class Api:
    try:
     with OPENER.open(req,timeout=timeout) as res:return json.load(res)
    except urllib.error.HTTPError as error:
-    if error.code not in retryable or attempt>=retries:raise
+    if error.code not in retryable:raise
+    if attempt>=retries:
+     try:
+      detail=' '.join(error.read(800).decode('utf-8','replace').split())
+      if detail:print(f'API HTTP {error.code}: {detail[:500]}',flush=True)
+     except Exception:pass
+     raise
     try:
      retry_after=float(error.headers.get('Retry-After',''))
      delay=max(0,min(30,retry_after))
@@ -62,7 +68,8 @@ def execute(api,job):
     if error.code in (401,403,409):cancelled.set();return
     failures+=1
    except Exception:failures+=1
-   if failures>=3:cancelled.set();return
+   if failures>=3:
+    print('Sinal do painel instável; mantendo a análise e tentando renovar a conexão.',flush=True);failures=0
  thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None;output_thread=None;completed=False
  try:
   with (folder/'execucao.log').open('a',encoding='utf-8') as log:
