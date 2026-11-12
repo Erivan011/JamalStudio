@@ -17,7 +17,11 @@ def valid_url(value):
  return bool(re.fullmatch(r'https://kick\.com/jama1bieber/videos/[a-fA-F0-9-]{36}',clean))
 
 def workdir_root():
- return Path(os.environ.get('JAMAL_WORKDIR','/tmp/jamal'))
+ configured=Path(os.environ.get('JAMAL_WORKDIR','/tmp/jamal'))
+ # Hostless /tmp is limited to 500 MiB; the cache mount permits 2 GiB.
+ if os.name!='nt' and configured==Path('/tmp/jamal'):
+  return Path('/app/.cache/jamal')
+ return configured
 
 def cleanup_stale_workspaces(active_job_id=None,max_age_sec=7*86400):
  """Remove somente checkpoints realmente antigos; tarefas retomáveis são preservadas."""
@@ -201,10 +205,13 @@ def main():
   except KeyboardInterrupt:print('Executor encerrado.');return
   except Exception:print('Comunicação interrompida. Nova tentativa em 15s.');time.sleep(15)
 
-def shutdown(signum,frame):raise KeyboardInterrupt
+def shutdown(signum,frame):
+ print(f'Encerramento solicitado ao executor: {signal.Signals(signum).name}. Preservando a tarefa para retomada.',flush=True)
+ raise KeyboardInterrupt
 
 if __name__=='__main__':
  signal.signal(signal.SIGTERM,shutdown)
  try:main()
  except KeyboardInterrupt:pass
  except Exception as error:print(str(error));sys.exit(1)
+

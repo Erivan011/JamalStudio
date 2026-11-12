@@ -16,6 +16,56 @@ def status(message,progress=None):
  temp.write_text(json.dumps({'message':message,'progress':progress},ensure_ascii=False),encoding='utf-8')
  temp.replace(folder/'progress.json')
 
+def download_analysis_proxy(engine,url,work_folder,max_mb=320):
+ """Stream the VOD into a bounded OCR proxy; never stage the full HLS download."""
+ import yt_dlp
+ proxy=work_folder/'scan_cloud_v1.mp4'
+ marker=work_folder/'scan_cloud_v1.json'
+ partial=work_folder/'scan_cloud_v1.partial.mp4'
+ if proxy.is_file() and marker.is_file():
+  try:
+   saved=json.loads(marker.read_text(encoding='utf-8'))
+   if saved.get('url')==url and saved.get('size')==proxy.stat().st_size:
+    duration=engine.probe(proxy)[0]
+    if duration>=saved['duration']-2:
+     status('Retomando análise a partir do vídeo reduzido em cache.')
+     return proxy
+  except (ValueError,KeyError,OSError):pass
+ # These are analysis files owned by this task, not exported clips.
+ for old in work_folder.glob('scan_v6.*'):
+  if old.is_file():old.unlink()
+ proxy.unlink(missing_ok=True);marker.unlink(missing_ok=True);partial.unlink(missing_ok=True)
+ with yt_dlp.YoutubeDL({'format':'best[height<=480]/bestvideo[height<=480]/best',
+                       'quiet':True,'no_warnings':True,'noplaylist':True}) as dlp:
+  info=dlp.extract_info(url,download=False)
+ source=info.get('url','')
+ if not source.startswith(('https://','http://')):raise RuntimeError('A fonte não retornou uma transmissão de vídeo válida.')
+ duration=float(info.get('duration') or 0)
+ if duration<=0:raise RuntimeError('A fonte não informou a duração da gravação.')
+ # Reserve headroom for the MP4 index and bitrate bursts within the cache mount.
+ rate=max(8,min(800,int(max_mb*1024*1024*8/duration*.85/1000)))
+ http_headers=''.join(f'{k}: {v}\r\n' for k,v in (info.get('http_headers') or {}).items()
+                      if '\r' not in str(k)+str(v) and '\n' not in str(k)+str(v))
+ command=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
+          '-threads','1','-filter_threads','1','-rw_timeout','30000000',
+          '-reconnect','1','-reconnect_streamed','1','-reconnect_delay_max','5']
+ if http_headers:command+=['-headers',http_headers]
+ command+=['-i',source,'-map','0:v:0','-an','-vf','fps=3,scale=640:-2',
+           '-c:v','libx264','-preset','ultrafast','-crf','18','-maxrate',f'{rate}k',
+           '-bufsize',f'{rate*2}k','-pix_fmt','yuv420p','-movflags','+faststart',str(partial)]
+ status('Preparando vídeo reduzido para o OCR, sem baixar a gravação completa.')
+ try:
+  subprocess.run(command,check=True)
+  actual=engine.probe(partial)[0]
+  if actual<duration-2:raise RuntimeError('O vídeo de análise ficou incompleto; a tarefa não será tratada como concluída.')
+  if partial.stat().st_size>max_mb*1024*1024:raise RuntimeError('O vídeo de análise ultrapassou o orçamento de disco.')
+  partial.replace(proxy)
+  marker.write_text(json.dumps({'url':url,'duration':duration,'size':proxy.stat().st_size}),encoding='utf-8')
+  return proxy
+ except BaseException:
+  partial.unlink(missing_ok=True)
+  raise
+
 def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_mb=23.5):
  """Renderiza em Full HD 1080p dentro do orcamento de 1024 MB de RAM da Hostless Cloud e abaixo de 24 MB."""
  dur,w,h,audio=engine.probe(raw_src)
@@ -115,8 +165,7 @@ try:
   if fmt_mode not in ('vertical','horizontal'):fmt_mode='vertical'
   cfg['qualidade_render']=target_quality
 
-  status('Baixando gravação leve de análise (480p) para mapear o HUD.')
-  src=engine.download_low_res(job['url'],folder,480)
+  src=download_analysis_proxy(engine,job['url'],folder)
   duration,*_=engine.probe(src)
   status('Analisando HUD com filtro Anti-Lobby e Anti-Modo Espectador (V11).')
   original_say=engine.say
@@ -194,8 +243,7 @@ try:
     raw_slice=engine.download_section(job['url'],folder,start,end,target_quality,f'hd_{file_id}')
     local_fallback=folder/f'fallback_{file_id}.mp4'
     if raw_slice is None or not raw_slice.is_file():
-     engine.prepare_local_section(src,start,end,local_fallback)
-     raw_slice=local_fallback
+     raise RuntimeError('Não foi possível baixar o trecho original. O vídeo reduzido do OCR não será enviado como clipe.')
     status(f"Renderizando candidato {pos+1}/{len(planned_cuts)} em {target_quality}p ({fmt_mode}).",pct)
     try:
      render_cloud_1080p(engine,raw_slice,target,cfg,fmt_mode=fmt_mode,max_mb=23.5)
@@ -214,3 +262,4 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes Full HD ({target_quality}p) validados e exportados.',100)
 except Exception as error:
  status(f'Falha no motor na nuvem: {type(error).__name__}: {str(error)[-280:]}');raise
+
