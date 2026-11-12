@@ -11,7 +11,7 @@ try:
  engine.tools_ok(True)
  cfg=engine.read_config();cfg['max_clipes_por_live']=job['options']['maxClips'];cfg['qualidade_analise']=480
  status('Baixando a gravação de análise. A duração depende do tamanho da live.')
- src=engine.download_low_res(job['url'],folder,720)
+ src=engine.download_low_res(job['url'],folder,480)
  duration,*_=engine.probe(src)
  status('Analisando quadros reais do HUD. Isso pode levar bastante tempo.')
  original_say=engine.say
