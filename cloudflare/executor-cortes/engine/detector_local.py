@@ -28,13 +28,29 @@ PRE_MATCH_KEYWORDS=(
 
 # Palavras-chave que indicam que o jogador MORREU ou está TELANDO outra pessoa (Modo Espectador)
 SPECTATOR_OR_DEAD_KEYWORDS=(
-    'MODO ESPECTADOR','ESPECTADOR','SPECTATING','ASSISTINDO',
+    'MODO ESPECTADOR','ESPECTADOR','SPECTATING','ASSISTINDO','OBSERVANDO','WATCHING',
     'VOCE FOI ELIMINADO','FOI ELIMINADO','YOU WERE ELIMINATED','ELIMINATED BY',
     'ELIMINOU VOCE','COLOCACAO','YOU PLACED','VOLTAR AO LOBBY','RETURN TO LOBBY',
     'PROXIMO JOGADOR','NEXT PLAYER','JOGADOR ANTERIOR','PREVIOUS PLAYER',
     'DENUNCIAR JOGADOR','REPORT PLAYER','SAIR DA PARTIDA','LEAVE MATCH',
     'PREPARAR SE','READY UP','JOGAR NOVAMENTE','PLAY AGAIN'
 )
+
+
+def skull_matches(mask, template):
+    """Tolera o arredondamento do HUD reduzido sem relaxar os dois limiares."""
+    height,width=template.shape
+    for dy in range(-3,4):
+        for dx in range(-3,4):
+            shifted=cv2.warpAffine(mask.astype(np.uint8),
+                np.float32([[1,0,dx],[0,1,dy]]),(width,height),
+                flags=cv2.INTER_NEAREST,borderMode=cv2.BORDER_CONSTANT,borderValue=0)>0
+            overlap=float(np.logical_and(shifted,template).sum())
+            if (overlap/max(1,float(template.sum()))>=.68
+                    and overlap/max(1,float(shifted.sum()))>=.42
+                    and overlap/max(1,float(np.logical_or(shifted,template).sum()))>=.65):
+                return True
+    return False
 
 
 class Reader:
@@ -75,8 +91,7 @@ class Reader:
         hsv=cv2.cvtColor(icon,cv2.COLOR_BGR2HSV)
         mask=cv2.inRange(hsv,(0,0,170),(180,100,255))
         mask=cv2.resize(mask,(24,32),interpolation=cv2.INTER_NEAREST)>0
-        inter=float(np.logical_and(mask,self.skull).sum())
-        if inter/max(1,float(self.skull.sum()))<.68 or inter/max(1,float(mask.sum()))<.42:
+        if not skull_matches(mask,self.skull):
             self._prev_counter_crop=None
             self._prev_counter_val=None
             return None
@@ -190,7 +205,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
         'win':[.18,.06,.86,.42],
         'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])
     }
-    stamp={'v':'11.0-state-machine-spectator-prematch','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'11.1-aligned-skull-independent-hud','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -380,8 +395,9 @@ def scan(j,src,duration,db,flux,folder,cfg):
             return {'i':i,'sec':sec,'found':[],'blocked':True,'pre_match':is_pre_match,'spectating':is_spectating,'status':status}
 
         counter=reader.counter(frame,rois['counter'])
-        # Sempre que o contador subir OU quando estiver conferindo candidato, inspeciona também o centro/rodapé para garantir que não morreu nem está telando
-        if counter is not None and base is not None and counter!=base:
+        # O aviso de eliminação é uma evidência independente. Não dependa de
+        # uma leitura bem-sucedida do contador para procurar esse aviso.
+        if verify or i%max(1,round(1.5/interval))==0:
             kill_readings=reader.read(frame,rois['kill'])+reader.read(frame,rois['status_bottom'])
             kill_text='\n'.join(t for t,s in kill_readings)
             norm_kill=j.normalize(kill_text)
@@ -435,7 +451,8 @@ def scan(j,src,duration,db,flux,folder,cfg):
                     if second:consume(second)
                 if time.monotonic()-last_log>=10:
                     elapsed=time.monotonic()-started
-                    j.say(f'Local {100*sec/max(1,limit):.1f}% | {j.seconds(sec)}/{j.seconds(limit)} | {len(events)} eventos reais | decorrido {j.seconds(elapsed)}')
+                    counter_status=str(base) if base is not None else 'ilegivel'
+                    j.say(f'Local {100*sec/max(1,limit):.1f}% | {j.seconds(sec)}/{j.seconds(limit)} | {len(events)} eventos reais | estado {match_state} | contador {counter_status} | decorrido {j.seconds(elapsed)}')
                     last_log=time.monotonic()
         donefile.write_text(json.dumps({'stamp':stamp,'elapsed':time.monotonic()-started,'new_samples':new_samples,'blocked_samples':blocked_samples}),encoding='utf-8')
     finally:
