@@ -19,6 +19,9 @@ try:
   import jamal_v6 as engine
   engine.tools_ok(True)
   cfg=engine.read_config();cfg['max_clipes_por_live']=job['options']['maxClips'];cfg['qualidade_analise']=480
+  # O worker gratuito tem 0.5 vCPU. Analisa a 640px e 1.5s por quadro para
+  # reduzir throttling; o contador de abates permanece visível durante vários segundos.
+  cfg['largura_scan']=640;cfg['intervalo_local_seg']=1.5;cfg['processos_ocr']=1
   status('Baixando a gravação de análise. A duração depende do tamanho da live.')
   src=engine.download_low_res(job['url'],folder,480)
   duration,*_=engine.probe(src)
@@ -28,15 +31,11 @@ try:
    original_say(message,level)
    if 'http' not in str(message).lower():status(str(message)[-350:])
   engine.say=report
-  try:
-   db,flux=engine.audio_measures(src,folder/'audio_v6_cache.npz',duration)
-  except Exception as audio_error:
-   # Áudio ajuda a pontuar o contexto, mas nunca confirma um abate. Se a live
-   # não tiver uma faixa de áudio legível, os eventos confirmados pelo HUD
-   # continuam válidos e seguem para revisão.
-   print('Análise de áudio indisponível; os abates continuarão sendo confirmados pelo HUD:',str(audio_error)[:180],flush=True)
-   import numpy as np
-   db=np.zeros(int(duration)+1,dtype=np.float32);flux=np.zeros(int(duration)+1,dtype=np.float32)
+  # O áudio só ordena candidatos e não confirma eliminações. No worker de
+  # baixo CPU, decodificar a faixa inteira da live aumenta throttling sem ajudar
+  # a confirmar o HUD. Mantemos essa pontuação zerada no caminho em nuvem.
+  import numpy as np
+  db=np.zeros(int(duration)+1,dtype=np.float32);flux=np.zeros(int(duration)+1,dtype=np.float32)
   events,_=engine.scan_events(src,duration,db,flux,folder,cfg)
   approved,review,extra=engine.build_clips(events,duration,cfg)
   personal_counter=[row for row in review+extra if row.get('motivo')=='Contador pessoal confirmado em 3 quadros']
