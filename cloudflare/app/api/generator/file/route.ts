@@ -49,6 +49,17 @@ export async function POST(request:Request){let stage='authorize';try{
  if((used?.total||0)+length>CLIP_BUDGET)return json({error:'Limite gratuito de 300 MB para vídeos atingido. Exclua clipes antigos no painel e tente novamente.'},507);
  if(existing)await db().batch([db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner),db().prepare('DELETE FROM generator_clips WHERE id=? AND owner=?').bind(data.id,device.owner)]);
  else await db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).run();
+ if(env.BUCKET){
+  stage='streaming-r2';
+  const bytes=new Uint8Array(await request.arrayBuffer());
+  if(bytes.byteLength!==length)throw Error('Arquivo incompleto.');
+  if(bytes.byteLength<8||String.fromCharCode(...bytes.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');
+  const r2Key=`clips/${device.owner}/${data.id}.mp4`;
+  await env.BUCKET.put(r2Key,bytes,{httpMetadata:{contentType:'video/mp4'}});
+  if(!await claimed(device,data.jobId,data.claim)){await env.BUCKET.delete(r2Key).catch(()=>{});return json({error:'Tarefa não está ativa.'},409);}
+  stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,r2Key,Date.now()).run();
+  return json({id:data.id,storage:'R2',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
+ }
  stage='streaming-chunks';await storeChunks(request,data.id,device.owner,length);
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
  stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();

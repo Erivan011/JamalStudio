@@ -1,8 +1,14 @@
 import {env} from 'cloudflare:workers';
 import {z} from 'zod';
 export const uuid=z.string().uuid();
-export const vod=z.string().regex(/^https:\/\/kick\.com\/jama1bieber\/videos\/[a-f0-9-]{36}$/i,'Use a URL de uma gravação do canal jama1bieber.');
-export const jobOptions=z.object({maxClips:z.number().int().min(1).max(30),preRoll:z.number().min(2).max(35),postRoll:z.number().min(1).max(10)}).strict();
+export const vod=z.string().trim().transform(v=>v.split('?')[0].replace(/\/+$/,'')).pipe(z.string().regex(/^https:\/\/kick\.com\/jama1bieber\/videos\/[a-f0-9-]{36}$/i,'Use a URL de uma gravação do canal jama1bieber.'));
+export const jobOptions=z.object({
+ maxClips:z.number().int().min(1).max(30),
+ preRoll:z.number().min(2).max(35),
+ postRoll:z.number().min(1).max(10),
+ format:z.enum(['vertical','horizontal']).optional(),
+ quality:z.enum(['1080p','720p']).optional(),
+}).strict();
 export const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 export function db(){if(!env.DB)throw Error('Armazenamento indisponível.');return env.DB;}
 export async function body(request:Request){if(Number(request.headers.get('content-length')||0)>20000)throw Error('Solicitação muito grande.');const text=await request.text();if(text.length>20000)throw Error('Solicitação muito grande.');return JSON.parse(text);}

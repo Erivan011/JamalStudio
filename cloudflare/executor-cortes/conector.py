@@ -1,22 +1,50 @@
-"""Outbound-only Jamal connector. No listening ports, tunnels or remote command execution."""
+"""Outbound-only Jamal connector. No listening ports, tunnels or remote command execution.
+Inclui Garbage Collector automático de disco para contêineres na nuvem (Hostless Cloud) e modo --once.
+"""
 import json,os,re,signal,shutil,subprocess,sys,threading,time,urllib.request,urllib.error,urllib.parse
 from pathlib import Path
+
 ROOT=Path(__file__).resolve().parent
 EXPECTED='https://jamal-estudio-4904fc.jamalstudio.workers.dev'
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
+
 OPENER=urllib.request.build_opener(NoRedirect)
-def valid_url(value):return bool(re.fullmatch(r'https://kick\.com/jama1bieber/videos/[a-fA-F0-9-]{36}',value))
+
+def valid_url(value):
+ clean=str(value or '').strip().split('?')[0].rstrip('/')
+ return bool(re.fullmatch(r'https://kick\.com/jama1bieber/videos/[a-fA-F0-9-]{36}',clean))
+
+def workdir_root():
+ return Path(os.environ.get('JAMAL_WORKDIR','/tmp/jamal'))
+
+def cleanup_stale_workspaces(active_job_id=None,max_age_sec=7*86400):
+ """Remove somente checkpoints realmente antigos; tarefas retomáveis são preservadas."""
+ base=workdir_root()
+ if not base.exists():return
+ now=time.time()
+ for item in base.iterdir():
+  try:
+   if active_job_id and item.name==active_job_id:continue
+   if item.is_dir():
+    age=now-item.stat().st_mtime
+    if age>max_age_sec:
+     shutil.rmtree(item,ignore_errors=True)
+  except OSError:
+   pass
+
 def load_config():
  origin=os.environ.get('JAMAL_ORIGIN',EXPECTED).rstrip('/')
  if origin!=EXPECTED and not re.fullmatch(r'https://[a-zA-Z0-9.-]+',origin):raise ValueError('JAMAL_ORIGIN precisa ser uma origem HTTPS sem caminho.')
  cfg={'site':origin,'deviceToken':os.environ.get('JAMAL_WORKER_TOKEN','')}
  if not re.fullmatch('[a-f0-9]{64}',cfg['deviceToken']):raise ValueError('JAMAL_WORKER_TOKEN ausente ou inválido.')
  return cfg
+
 class Api:
  def __init__(self,cfg):self.cfg=cfg
  def request(self,path,data,extra=None,retries=4,timeout=60):
-  headers={'Content-Type':'application/json','User-Agent':'JamalExecutor/1.0','X-Jamal-Device':self.cfg['deviceToken']}
+  headers={'Content-Type':'application/json','User-Agent':'JamalExecutor/2.0','X-Jamal-Device':self.cfg['deviceToken']}
   headers.update(extra or {})
   raw=json.dumps(data).encode() if isinstance(data,dict) else data
   retryable={408,425,429,500,502,503,504}
@@ -42,6 +70,7 @@ class Api:
     time.sleep(min(20,2**attempt))
   raise RuntimeError('A comunicação falhou após as tentativas temporárias.')
  def action(self,data,**kwargs):return self.request('/api/generator/worker',data,**kwargs)
+
 def terminate(process):
  if process.poll() is not None:return
  if os.name=='nt':subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
@@ -50,17 +79,21 @@ def terminate(process):
   except ProcessLookupError:pass
  try:process.wait(timeout=10)
  except subprocess.TimeoutExpired:process.kill()
+
 def execute(api,job):
- if not valid_url(job.get('url','')):raise ValueError('A tarefa não contém uma VOD permitida.')
+ raw_url=str(job.get('url','')).strip().split('?')[0].rstrip('/')
+ if not valid_url(raw_url):raise ValueError('A tarefa não contém uma VOD permitida.')
+ job['url']=raw_url
  if not re.fullmatch('[a-f0-9-]{36}',job.get('id','')):raise ValueError('ID da tarefa inválido.')
- folder=Path(os.environ.get('JAMAL_WORKDIR','/tmp/jamal'))/job['id'];folder.mkdir(parents=True,exist_ok=True);job_file=folder/'job.json';job_file.write_text(json.dumps(job),encoding='utf-8')
+ cleanup_stale_workspaces(active_job_id=job['id'],max_age_sec=7*86400)
+ folder=workdir_root()/job['id'];folder.mkdir(parents=True,exist_ok=True);job_file=folder/'job.json';job_file.write_text(json.dumps(job),encoding='utf-8')
  cancelled=threading.Event();finished=threading.Event()
  def heartbeat():
   failures=0
   while not finished.wait(8):
    try:
     try:progress=json.loads((folder/'progress.json').read_text(encoding='utf-8'))
-    except (FileNotFoundError,ValueError):progress={'message':'Motor local em execução.','progress':None}
+    except (FileNotFoundError,ValueError):progress={'message':'Motor na nuvem em execução.','progress':None}
     result=api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':str(progress['message'])[:450],'progress':progress.get('progress')},retries=2,timeout=15)
     if not result.get('active'):cancelled.set();return
     failures=0
@@ -70,7 +103,7 @@ def execute(api,job):
    except Exception:failures+=1
    if failures>=3:
     print('Sinal do painel instável; mantendo a análise e tentando renovar a conexão.',flush=True);failures=0
- thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None;output_thread=None;completed=False
+ thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None;output_thread=None;completed=False;transient_err=False
  try:
   with (folder/'execucao.log').open('a',encoding='utf-8') as log:
    kwargs={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
@@ -91,40 +124,59 @@ def execute(api,job):
    if folder.resolve() not in path.parents or path.suffix.lower()!='.mp4':raise ValueError('Arquivo gerado inválido.')
    if not 100<=path.stat().st_size<=25*1024*1024:raise ValueError('Arquivo fora do limite permitido.')
    meta={**clip,'jobId':job['id'],'claim':job['claim']}
-   api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
-   api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))},retries=6,timeout=90)
+   api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo Full HD {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
+   stored=api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))},retries=6,timeout=90)
+   if stored.get('id')!=clip['id']:
+    raise RuntimeError('O painel não confirmou o armazenamento do MP4.')
   if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
-  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} cortes validados enviados. Revise antes de publicar.' if clips else 'Análise concluída sem cortes aprovados. Nenhum MP4 foi enviado.'});completed=True
+  result=api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} cortes Full HD validados enviados. Revise antes de publicar.' if clips else 'Análise concluída sem cortes aprovados. Nenhum MP4 foi enviado.'})
+  if not result.get('ok'):raise RuntimeError('O painel não confirmou a conclusão da tarefa.')
+  completed=True
  except KeyboardInterrupt:
   if process:terminate(process)
   if output_thread:output_thread.join(timeout=2)
   try:
    api.action({'action':'retry','id':job['id'],'claim':job['claim'],'message':'Executor interrompido pela plataforma; tarefa devolvida à fila para retomada.'},retries=1,timeout=8)
    print('Tarefa devolvida à fila após interrupção do executor.',flush=True)
-  except Exception as error:
-   print('Não foi possível devolver a tarefa à fila antes do encerramento:',str(error),flush=True)
+  except Exception as retry_error:
+   print('Não foi possível devolver a tarefa à fila antes do encerramento:',str(retry_error),flush=True)
   raise
  except Exception as error:
   if process:terminate(process)
   if output_thread:output_thread.join(timeout=2)
-  transient=(isinstance(error,urllib.error.HTTPError) and error.code in (408,425,429,500,502,503,504)) or isinstance(error,(urllib.error.URLError,TimeoutError,ConnectionError,OSError))
-  if transient:
+  transient_err=(isinstance(error,urllib.error.HTTPError) and error.code in (408,425,429,500,502,503,504)) or isinstance(error,(urllib.error.URLError,TimeoutError,ConnectionError,OSError))
+  if transient_err:
    print('Comunicação temporariamente indisponível; a tarefa será retomada sem ser marcada como falha:',str(error))
+   try:
+    result=api.action({'action':'retry','id':job['id'],'claim':job['claim'],'message':'Falha temporária de comunicação; tarefa devolvida à fila com checkpoints preservados.'},retries=1,timeout=8)
+    if result.get('ok'):print('Tarefa devolvida à fila para retomar do último checkpoint.',flush=True)
+   except Exception as retry_error:
+    print('O painel não confirmou a devolução à fila; a concessão expirará e permitirá nova tentativa:',str(retry_error),flush=True)
   else:
    try:api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':False,'message':str(error)[:450]})
    except Exception:pass
    print('Tarefa não concluída:',str(error))
  finally:
   finished.set();thread.join(timeout=2)
-  if completed:shutil.rmtree(folder,ignore_errors=True)
+  # Limpa a pasta se concluiu ou se falhou definitivamente (evita vazamento de disco na Hostless Cloud)
+  if completed:
+   shutil.rmtree(folder,ignore_errors=True)
+
 def main():
+ once='--once' in sys.argv
  cfg=load_config();api=Api(cfg)
- print('JAMAL — Executor privado na nuvem. Aguardando tarefas do painel.')
+ cleanup_stale_workspaces()
+ print('JAMAL — Executor privado Full HD na nuvem (Hostless 1024 MB). Aguardando tarefas do painel.')
  while True:
   try:
    reply=api.action({'action':'poll'});job=reply.get('job')
-   if job:print('Processando tarefa',job['id']);execute(api,job)
-   else:time.sleep(5)
+   if job:
+    print('Processando tarefa',job['id'])
+    execute(api,job)
+    if once:return
+   else:
+    if once:return
+    time.sleep(5)
   except urllib.error.HTTPError as error:
    if error.code in (401,403):
     detail='sem detalhe'
@@ -143,7 +195,9 @@ def main():
    print('Servidor indisponível. Nova tentativa em 15s.');time.sleep(15)
   except KeyboardInterrupt:print('Executor encerrado.');return
   except Exception:print('Comunicação interrompida. Nova tentativa em 15s.');time.sleep(15)
+
 def shutdown(signum,frame):raise KeyboardInterrupt
+
 if __name__=='__main__':
  signal.signal(signal.SIGTERM,shutdown)
  try:main()

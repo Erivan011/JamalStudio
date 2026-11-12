@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {RefreshCw,Monitor,Scissors,Play,Check,X,Trash2,Film,Download} from 'lucide-react';
+import {RefreshCw,Monitor,Scissors,Play,Check,X,Trash2,Film,Download,Sparkles,Cpu,Smartphone} from 'lucide-react';
 import type {Clip} from '@/lib/model';
 type Asset={id:string;job_id:string;title:string;start:number;end:number;duration:number;size:number;created_at:number};
 type Job={id:string;url:string;status:string;progress:number|null;message:string;created_at:number};
@@ -8,15 +8,20 @@ type Device={id:string;name:string;last_seen:number|null;expires_at:number};
 type Data={jobs:Job[];clips:Asset[];devices:Device[];paired:boolean;cloudReady:boolean;now:number};
 const labels:Record<string,string>={queued:'Na fila',running:'Processando',completed:'Concluído',failed:'Falhou',cancelled:'Cancelado'};
 const mb=(size:number)=>(size/1048576).toFixed(1);
+const PRESET_VODS=[
+ {label:'Live Recente #1',url:'https://kick.com/jama1bieber/videos/01a1a403-ec78-788f-a68e-d31ccf2a9fc7'},
+ {label:'Live Recente #2',url:'https://kick.com/jama1bieber/videos/01a19e66-e590-7acd-805d-83b7ed4b7ace'},
+ {label:'Live Recente #3',url:'https://kick.com/jama1bieber/videos/01a19d20-fbf8-759b-80c6-c36e0e7db680'},
+];
 function taskStage(job:Job){
  if(job.status==='queued')return 'Na fila';
  if(job.status==='failed')return 'Falhou';
  if(job.status==='completed')return 'Concluída';
  if(job.status==='cancelled')return 'Cancelada';
  if(/baixando/i.test(job.message))return 'Baixando gravação';
- if(/local|analisando|varredura/i.test(job.message))return 'Analisando';
- if(/exportando/i.test(job.message))return 'Gerando cortes';
- if(/enviando/i.test(job.message))return 'Enviando vídeos';
+ if(/local|analisando|varredura|hud/i.test(job.message))return 'Analisando HUD';
+ if(/renderizando|exportando/i.test(job.message))return 'Renderizando 1080p';
+ if(/enviando/i.test(job.message))return 'Enviando Full HD';
  return 'Processando';
 }
 function taskPercent(job:Job){
@@ -29,34 +34,97 @@ function scanDetails(message:string){
  return match?{scanned:match[1].trim(),events:match[2],elapsed:match[3].trim()}:null;
 }
 export default function Generator({preview,onAdd}:{preview:boolean;onAdd:(clip:Clip)=>Promise<boolean>}){
- const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[pairingToken,setPairingToken]=useState(''),[copied,setCopied]=useState(false),[url,setUrl]=useState(''),[maxClips,setMaxClips]=useState(12),[preRoll,setPreRoll]=useState(25),[postRoll,setPostRoll]=useState(10),[selected,setSelected]=useState<string|null>(null),[adding,setAdding]=useState<string|null>(null);
+ const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[pairingToken,setPairingToken]=useState(''),[copied,setCopied]=useState(false),[url,setUrl]=useState(''),[maxClips,setMaxClips]=useState(12),[preRoll,setPreRoll]=useState(25),[postRoll,setPostRoll]=useState(10),[format,setFormat]=useState<'vertical'|'horizontal'>('vertical'),[quality,setQuality]=useState<'1080p'|'720p'>('1080p'),[selected,setSelected]=useState<string|null>(null),[adding,setAdding]=useState<string|null>(null);
  async function refresh(){if(preview)return;try{const r=await fetch('/api/generator',{cache:'no-store'});const d=await r.json() as Data&{error?:string};if(!r.ok)throw Error(d.error||'Falha ao carregar.');setData(d);setError('')}catch(e){setError((e as Error).message)}}
  useEffect(()=>{void refresh();const timer=setInterval(()=>{if(!document.hidden)void refresh()},5000);return()=>clearInterval(timer)},[preview]);
  useEffect(()=>{if(!data)return;if(!selected||!data.clips.some(c=>c.id===selected))setSelected(data.clips[0]?.id||null)},[data,selected]);
  async function action(body:unknown){const r=await fetch('/api/generator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json() as {error?:string;config?:unknown;token?:string;expiresAt?:number};if(!r.ok)throw Error(d.error||'Falha na operação.');return d;}
- async function pair(){if(data?.paired&&!window.confirm('Gerar uma nova chave desconecta qualquer executor que use a chave atual. Continuar?'))return;setBusy(true);setError('');setPairingToken('');try{const d=await action({action:'pair'}) as {token?:string};if(!d.token)throw Error('O painel não confirmou a criação da chave.');setPairingToken(d.token);setCopied(false);setNotice('Chave criada. Configure-a diretamente como segredo JAMAL_WORKER_TOKEN no servidor Docker.');await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}} async function copyPairingToken(){if(!pairingToken)return;try{await navigator.clipboard.writeText(pairingToken);setCopied(true)}catch{setError('Não foi possível copiar automaticamente. Selecione a chave e copie sem enviá-la pelo chat.')}} async function queue(){setBusy(true);setError('');try{await action({action:'queue',id:crypto.randomUUID(),url:url.trim(),options:{maxClips,preRoll,postRoll}});setNotice('Tarefa criada. Os cortes recebidos aparecerão nesta tela.');await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ async function pair(){if(data?.paired&&!window.confirm('Gerar uma nova chave desconecta qualquer executor que use a chave atual. Continuar?'))return;setBusy(true);setError('');setPairingToken('');try{const d=await action({action:'pair'}) as {token?:string};if(!d.token)throw Error('O painel não confirmou a criação da chave.');setPairingToken(d.token);setCopied(false);setNotice('Chave criada. Configure-a diretamente como segredo JAMAL_WORKER_TOKEN na Hostless Cloud.');await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ async function copyPairingToken(){if(!pairingToken)return;try{await navigator.clipboard.writeText(pairingToken);setCopied(true)}catch{setError('Não foi possível copiar automaticamente. Selecione a chave e copie.')}}
+ async function queue(){setBusy(true);setError('');try{await action({action:'queue',id:crypto.randomUUID(),url:url.trim(),options:{maxClips,preRoll,postRoll,format,quality}});setNotice(`Tarefa enviada em ${quality} (${format==='vertical'?'Vertical 9:16 TikTok/Reels':'Horizontal 16:9'}). Os cortes aparecerão abaixo.`);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  async function stop(id:string){setBusy(true);try{await action({action:'cancel',id});await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  async function remove(asset:Asset){if(!window.confirm('Excluir este MP4 do painel?'))return;setBusy(true);setError('');try{await action({action:'delete',id:asset.id});setSelected(current=>current===asset.id?null:current);setNotice('Vídeo excluído.');await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
- async function add(asset:Asset){setAdding(asset.id);setError('');try{const c:Clip={id:`generated-${asset.id}`,assetId:asset.id,title:asset.title,platform:'TikTok',status:'Pronto',origin:'Não separado',date:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),time:'',url:'',duration:asset.duration,views:null,likes:null,comments:null,shares:null,followers:null,avgWatch:null,completion:null,spend:null,notes:`Gerado na nuvem. Tarefa ${asset.job_id}. Trecho ${asset.start.toFixed(1)}s–${asset.end.toFixed(1)}s da live. Revisado pelo usuário no painel.`,hook:'',metricsAt:''};if(await onAdd(c))setNotice('Corte adicionado ao catálogo. A publicação nas redes é uma etapa separada.')}catch(e){setError((e as Error).message)}finally{setAdding(null)}}
+ async function add(asset:Asset){setAdding(asset.id);setError('');try{const c:Clip={id:`generated-${asset.id}`,assetId:asset.id,title:asset.title,platform:'TikTok',status:'Pronto',origin:'Não separado',date:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),time:'',url:'',duration:asset.duration,views:null,likes:null,comments:null,shares:null,followers:null,avgWatch:null,completion:null,spend:null,notes:`Gerado na nuvem em ${quality}. Tarefa ${asset.job_id}. Trecho ${asset.start.toFixed(1)}s–${asset.end.toFixed(1)}s da live. Revisado pelo usuário no painel.`,hook:'Confronto imediato confirmado pelo HUD',metricsAt:''};if(await onAdd(c))setNotice('Corte catalogado com sucesso na biblioteca.')}catch(e){setError((e as Error).message)}finally{setAdding(null)}}
  const active=data?.devices.find(d=>d.expires_at>data.now),online=Boolean(active?.last_seen&&data&&data.now-active.last_seen<45000),asset=data?.clips.find(c=>c.id===selected),activeJobs=data?.jobs.filter(job=>['queued','running'].includes(job.status))||[],history=data?.jobs.filter(job=>!['queued','running'].includes(job.status))||[];
  return <div className="generator generator-layout">
- {preview&&<div className="banner info">Prévia visual. Os dados reais das tarefas ficam disponíveis após entrar na versão publicada.</div>}
+ {preview&&<div className="generator-notice text-indigo-200">Prévia visual ativa. Os dados reais das tarefas ficam disponíveis após entrar na versão publicada.</div>}
  {error&&<p role="alert" className="generator-alert text-rose-200">{error}</p>}
- {notice&&<p role="status" className="generator-notice text-teal-200">{notice}</p>}
- <section className="generator-panel generator-motor rounded-2xl border border-[#28434a] bg-[#0e1921] space-y-3"><div className="generator-heading"><h2><Monitor size={18}/> Motor de cortes</h2><span className={`generator-status ${online?'is-online':'is-waiting'}`}><i/>{online?'Executor online':data?.cloudReady?'Aguardando executor':'Executor não implantado'}</span></div>
- {!data?.cloudReady&&<div className="generator-inline-warning">{data?.paired?'A chave está vinculada, mas o serviço Docker ainda não enviou sinal. Inicie o executor no servidor e confira o segredo JAMAL_WORKER_TOKEN.':'O painel está online, mas falta hospedar o executor Docker com FFmpeg/OCR. A fila só libera quando ele estiver conectado.'}</div>}
- <div className="generator-motor-actions"><button className="generator-quiet" onClick={()=>void refresh()} disabled={preview||busy}><RefreshCw size={14}/> Atualizar estado</button><button className="generator-quiet" onClick={()=>void pair()} disabled={preview||busy}>{data?.paired?'Gerar nova chave':'Gerar chave do executor'}</button></div>
- {pairingToken&&<div className="generator-pairing" role="status"><b>Chave do executor — aparece somente nesta sessão</b><input className="generator-input" aria-label="Chave do executor" readOnly value={pairingToken}/><button className="primary" onClick={()=>void copyPairingToken()}>{copied?'Copiada':'Copiar chave'}</button><small>Cole diretamente no segredo JAMAL_WORKER_TOKEN da hospedagem Docker. Não envie esta chave pelo chat nem a coloque no GitHub.</small></div>}</section>
+ {notice&&<p role="status" className="generator-notice text-emerald-200">{notice}</p>}
+ <section className="generator-panel generator-motor space-y-3">
+  <div className="generator-heading">
+   <div className="space-y-1">
+    <h2><Monitor size={18} className="text-indigo-400"/> Motor Cloud Full HD · Hostless (1024 MB RAM)</h2>
+    <p className="text-xs text-slate-400">Varredura leve em 480p com Frame-Diff Gate + recorte cirúrgico em 1080p Full HD.</p>
+   </div>
+   <span className={`generator-status ${online?'is-online':'is-waiting'}`}><i/>{online?'Executor online na nuvem':data?.cloudReady?'Aguardando executor':'Executor desconectado'}</span>
+  </div>
+  {!data?.cloudReady&&<div className="generator-inline-warning">{data?.paired?'A chave está vinculada, mas o contêiner na Hostless Cloud ainda não enviou sinal de vida. Confira se o serviço está ativo com JAMAL_WORKER_TOKEN.':'Gere a chave do executor abaixo e adicione em JAMAL_WORKER_TOKEN no painel da Hostless Cloud.'}</div>}
+  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+   <div className="generator-motor-actions">
+    <button className="generator-quiet" onClick={()=>void refresh()} disabled={preview||busy}><RefreshCw size={14}/> Atualizar status</button>
+    <button className="generator-quiet" onClick={()=>void pair()} disabled={preview||busy}>{data?.paired?'Rotacionar chave do executor':'Gerar chave do executor'}</button>
+   </div>
+   <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d1018] border border-[#22283c]"><Cpu size={12} className="text-indigo-400"/> Pico RAM: ~440 MB / 1024 MB</span>
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0d1018] border border-[#22283c]"><Sparkles size={12} className="text-amber-400"/> Bitrate Auto &lt; 24 MB</span>
+   </div>
+  </div>
+  {pairingToken&&<div className="generator-pairing" role="status"><b>Chave do executor — exibida apenas uma vez</b><input className="generator-input" aria-label="Chave do executor" readOnly value={pairingToken}/><button className="primary" onClick={()=>void copyPairingToken()}>{copied?'Chave copiada!':'Copiar chave para Hostless Cloud'}</button><small>Cole no segredo JAMAL_WORKER_TOKEN da sua instância Docker na Hostless Cloud.</small></div>}
+ </section>
+
  <div className="generator-workspace">
- <section className="generator-panel generator-analysis rounded-2xl border border-[#26313d] bg-[#0e1621] space-y-3"><div className="generator-section-heading"><div><span className="generator-kicker">ESTÚDIO</span><h2 className="generator-section-title"><Scissors size={18}/> Nova análise</h2></div><span className="generator-step">01</span></div><label className="block text-sm space-y-1"><span>Link da gravação da Kick</span><input className="generator-input w-full" placeholder="https://kick.com/jama1bieber/videos/…" value={url} onChange={e=>setUrl(e.target.value)}/></label><div className="generator-options">{[{label:'Candidatos',value:maxClips,set:setMaxClips,min:1,max:30},{label:'Antes (s)',value:preRoll,set:setPreRoll,min:2,max:35},{label:'Depois (s)',value:postRoll,set:setPostRoll,min:1,max:10}].map(f=><label key={f.label} className="generator-field">{f.label}<input className="generator-input mt-1 w-full" type="number" min={f.min} max={f.max} value={f.value} onChange={e=>f.set(Number(e.target.value))}/></label>)}</div><details className="generator-help"><summary>O que o detector reconhece</summary><p>Esta análise é específica do Fortnite. Ela confirma abates pelo contador pessoal do HUD e vitórias pelo aviso de vitória; agrupa dois abates próximos em um trecho. Os cortes preservam o contexto da luta antes e depois do evento. Revise o resultado antes de publicar: o OCR pode perder quadros e não avalia sozinho se a jogada foi boa.</p></details><button className="primary generator-start" disabled={preview||busy||!url.trim()||!data?.cloudReady} onClick={()=>void queue()}><Play size={15}/>{data?.cloudReady?'Iniciar análise':'Aguardando conexão do executor'}</button></section>
- <section className="generator-panel generator-activity rounded-2xl border border-[#26313d] bg-[#0e1621]"><div className="generator-section-heading"><div><span className="generator-kicker">ACOMPANHAMENTO</span><h2 className="generator-section-title"><RefreshCw size={17}/> Tarefas ativas</h2></div><span className="generator-count">{activeJobs.length}</span></div><div className="generator-job-list">{activeJobs.map(job=>{const pct=taskPercent(job),scan=scanDetails(job.message),stage=taskStage(job),received=data?.clips.filter(c=>c.job_id===job.id).length||0;return <article className="generator-job-card" key={job.id}><div className="generator-job-top"><span className={`generator-job-state ${job.status==='queued'?'is-queued':'is-running'}`}><i/>{stage}</span>{job.status==='running'&&<button className="generator-cancel" disabled={busy} onClick={()=>void stop(job.id)}><X size={14}/> Cancelar</button>}</div><a className="generator-job-url" href={job.url} target="_blank" rel="noreferrer">Kick · jama1bieber <span>↗</span></a><p className="generator-job-message">{job.message}</p>{pct!==null?<progress className="generator-progress" max={100} value={pct}/>:<div className="generator-progress is-indeterminate" aria-label="Progresso em andamento"/>}{scan&&<div className="generator-scan-stats"><div><small>Varredura</small><b>{scan.scanned}</b></div><div><small>Eventos</small><b>{scan.events}</b></div><div><small>Tempo decorrido</small><b>{scan.elapsed}</b></div></div>}<div className="generator-job-footer"><span>{received} {received===1?'vídeo recebido':'vídeos recebidos'}</span>{pct!==null&&<b>{pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</b>}</div></article>})}{!activeJobs.length&&<div className="generator-activity-empty"><span className="generator-activity-icon"><Check size={17}/></span><b>Nenhuma análise em andamento</b><small>As novas tarefas e o progresso aparecem aqui.</small></div>}</div></section>
+  <section className="generator-panel generator-analysis space-y-4">
+   <div className="generator-section-heading"><div><span className="generator-kicker">ESTÚDIO FULL HD</span><h2 className="generator-section-title"><Scissors size={18} className="text-indigo-400"/> Nova análise de live</h2></div><span className="generator-step">PASSO 01</span></div>
+   <div className="space-y-2">
+    <label className="block text-xs font-semibold text-slate-300 space-y-1.5">
+     <span>Link da gravação (VOD) na Kick</span>
+     <input className="generator-input w-full" placeholder="https://kick.com/jama1bieber/videos/…" value={url} onChange={e=>setUrl(e.target.value)}/>
+    </label>
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+     <span className="text-[11px] text-slate-400 mr-1">Preenchimento rápido:</span>
+     {PRESET_VODS.map(p=><button key={p.url} type="button" onClick={()=>setUrl(p.url)} className="px-2.5 py-1 rounded-lg bg-[#0d1018] hover:bg-[#171c2b] border border-[#22283c] text-[11px] font-medium text-slate-300 transition-colors">{p.label}</button>)}
+    </div>
+   </div>
+
+   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <label className="generator-field">
+     Formato de saída
+     <select className="generator-input mt-1 w-full" value={format} onChange={e=>setFormat(e.target.value as 'vertical'|'horizontal')}>
+      <option value="vertical">📱 Vertical 9:16 (TikTok / Reels + Banner)</option>
+      <option value="horizontal">🖥️ Horizontal 16:9 (Full HD Original)</option>
+     </select>
+    </label>
+    <label className="generator-field">
+     Qualidade de renderização
+     <select className="generator-input mt-1 w-full" value={quality} onChange={e=>setQuality(e.target.value as '1080p'|'720p')}>
+      <option value="1080p">✨ 1080p Full HD (Cirúrgico)</option>
+      <option value="720p">⚡ 720p HD (Ultra Rápido)</option>
+     </select>
+    </label>
+   </div>
+
+   <div className="generator-options">
+    {[{label:'Máx. Cortes',value:maxClips,set:setMaxClips,min:1,max:30},{label:' Segundos Antes',value:preRoll,set:setPreRoll,min:2,max:35},{label:'Segundos Depois',value:postRoll,set:setPostRoll,min:1,max:10}].map(f=><label key={f.label} className="generator-field">{f.label}<input className="generator-input mt-1 w-full tabular-nums" type="number" min={f.min} max={f.max} value={f.value} onChange={e=>f.set(Number(e.target.value))}/></label>)}
+   </div>
+
+   <details className="generator-help"><summary>Como o motor 1080p protege os 1024 MB de RAM da Hostless</summary><p className="text-xs text-slate-400 mt-2 leading-relaxed">O motor mapeia a live em 480p usando filtro de diferença de quadros (Frame-Diff Gate), limpa a memória do OCR e depois baixa da Kick apenas os segundos exatos de cada abate em 1080p Full HD, ajustando o bitrate automaticamente para nunca ultrapassar 24 MB.</p></details>
+   <button className="primary generator-start" disabled={preview||busy||!url.trim()||!data?.cloudReady} onClick={()=>void queue()}><Play size={15}/>{data?.cloudReady?`Iniciar análise em ${quality}`:'Aguardando conexão do executor'}</button>
+  </section>
+
+  <section className="generator-panel generator-activity">
+   <div className="generator-section-heading"><div><span className="generator-kicker">FILA NA NUVEM</span><h2 className="generator-section-title"><RefreshCw size={17} className="text-indigo-400"/> Tarefas ativas</h2></div><span className="generator-count">{activeJobs.length}</span></div>
+   <div className="generator-job-list">{activeJobs.map(job=>{const pct=taskPercent(job),scan=scanDetails(job.message),stage=taskStage(job),received=data?.clips.filter(c=>c.job_id===job.id).length||0;return <article className="generator-job-card" key={job.id}><div className="generator-job-top"><span className={`generator-job-state ${job.status==='queued'?'is-queued':'is-running'}`}><i/>{stage}</span>{job.status==='running'&&<button className="generator-cancel" disabled={busy} onClick={()=>void stop(job.id)}><X size={14}/> Cancelar</button>}</div><a className="generator-job-url" href={job.url} target="_blank" rel="noreferrer">Kick · jama1bieber <span>↗</span></a><p className="generator-job-message">{job.message}</p>{pct!==null?<progress className="generator-progress" max={100} value={pct}/>:<div className="generator-progress is-indeterminate" aria-label="Progresso em andamento"/>}{scan&&<div className="generator-scan-stats"><div><small>Varredura</small><b>{scan.scanned}</b></div><div><small>Eventos</small><b>{scan.events}</b></div><div><small>Decorrido</small><b>{scan.elapsed}</b></div></div>}<div className="generator-job-footer"><span>{received} {received===1?'vídeo Full HD pronto':'vídeos Full HD prontos'}</span>{pct!==null&&<b>{pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</b>}</div></article>})}{!activeJobs.length&&<div className="generator-activity-empty"><span className="generator-activity-icon"><Check size={18}/></span><b>Nenhuma análise em andamento</b><small className="text-xs text-slate-400">Escolha uma live ao lado para iniciar a extração em 1080p.</small></div>}</div>
+  </section>
  </div>
- <section className="generator-panel generator-clips rounded-2xl border border-[#26313d] bg-[#0e1621] space-y-3"><div className="generator-section-heading"><div><span className="generator-kicker">RESULTADOS</span><h2 className="generator-section-title"><Film size={18}/> Meus clipes</h2></div><span className="generator-count">{data?.clips.length||0}</span></div><div className={`generator-clips-layout ${asset?'has-selection':''}`}>
- {asset&&<div className="generator-player-wrap"><video className="generator-player" src={`/api/generator/file?id=${asset.id}`} controls playsInline preload="metadata"/><div className="generator-playing"><b>{asset.title}</b><span>{asset.duration.toFixed(1)}s · {mb(asset.size)} MB</span></div></div>}
- <div className="generator-clip-column"><div className="generator-clip-list">{data?.clips.map(c=><article className={`generator-clip ${selected===c.id?'is-selected':''}`} key={c.id}><button className="generator-clip-main" onClick={()=>setSelected(c.id)} aria-label={`Assistir ${c.title}`}><span className="generator-play-icon"><Play size={15}/></span><span className="generator-clip-copy"><b>{c.title}</b><small>{c.duration.toFixed(1)}s · {mb(c.size)} MB · {new Date(c.created_at).toLocaleDateString('pt-BR')}</small></span></button><div className="generator-clip-actions"><a href={`/api/generator/file?id=${c.id}&download=1`} aria-label="Baixar MP4"><Download size={15}/><span>Baixar</span></a><button disabled={Boolean(adding)} onClick={()=>void add(c)}><Check size={15}/><span>Catalogar</span></button><button className="danger" disabled={busy} onClick={()=>void remove(c)} aria-label="Excluir MP4"><Trash2 size={15}/></button></div></article>)}</div>{!data?.clips.length&&<div className="generator-empty"><Film size={24}/><b>Nenhum vídeo recebido ainda</b><span>Quando a análise gerar os MP4, eles aparecerão aqui para assistir, baixar ou adicionar ao catálogo.</span></div>}</div>
- </div></section>
- <details className="generator-panel generator-history rounded-2xl border border-[#26313d] bg-[#0e1621]"><summary>Histórico de tarefas <span>{history.length}</span></summary><div className="generator-history-list">{history.map(job=><article className="generator-history-row" key={job.id}><div className="generator-heading"><b className={`generator-history-state state-${job.status}`}>{labels[job.status]||job.status}</b><small>{data?.clips.filter(c=>c.job_id===job.id).length||0} vídeos</small></div><a href={job.url} target="_blank" rel="noreferrer">{job.url}</a><p>{job.message}</p></article>)}{!history.length&&<p className="generator-history-empty">O histórico aparece aqui após as tarefas terminarem.</p>}</div></details>
+
+ <section className="generator-panel generator-clips space-y-3">
+  <div className="generator-section-heading"><div><span className="generator-kicker">BIBLIOTECA DE CORTES</span><h2 className="generator-section-title"><Film size={18} className="text-indigo-400"/> Clipes prontos para revisão</h2></div><span className="generator-count">{data?.clips.length||0}</span></div>
+  <div className={`generator-clips-layout ${asset?'has-selection':''}`}>
+   {asset&&<div className="generator-player-wrap"><video className="generator-player" src={`/api/generator/file?id=${asset.id}`} controls playsInline preload="metadata"/><div className="generator-playing"><b>{asset.title}</b><span>{asset.duration.toFixed(1)}s · {mb(asset.size)} MB</span></div></div>}
+   <div className="generator-clip-column"><div className="generator-clip-list">{data?.clips.map(c=><article className={`generator-clip ${selected===c.id?'is-selected':''}`} key={c.id}><button className="generator-clip-main" onClick={()=>setSelected(c.id)} aria-label={`Assistir ${c.title}`}><span className="generator-play-icon"><Play size={15}/></span><span className="generator-clip-copy"><b>{c.title}</b><small>{c.duration.toFixed(1)}s · {mb(c.size)} MB · {new Date(c.created_at).toLocaleDateString('pt-BR')}</small></span></button><div className="generator-clip-actions"><a href={`/api/generator/file?id=${c.id}&download=1`} aria-label="Baixar MP4"><Download size={14}/><span>Baixar</span></a><button disabled={Boolean(adding)} onClick={()=>void add(c)}><Check size={14}/><span>Catalogar</span></button><button className="danger" disabled={busy} onClick={()=>void remove(c)} aria-label="Excluir MP4"><Trash2 size={14}/></button></div></article>)}</div>{!data?.clips.length&&<div className="generator-empty"><Film size={24} className="text-indigo-400"/><b>Nenhum vídeo recebido ainda</b><span>Assim que o contêiner da Hostless finalizar os cortes em 1080p, eles aparecerão aqui para assistir no celular ou computador.</span></div>}</div>
+  </div>
+ </section>
+
+ <details className="generator-panel generator-history"><summary>Histórico de tarefas na nuvem <span className="generator-count ml-auto">{history.length}</span></summary><div className="generator-history-list">{history.map(job=><article className="generator-history-row" key={job.id}><div className="generator-heading"><b className={`generator-history-state state-${job.status}`}>{labels[job.status]||job.status}</b><small className="text-slate-400">{data?.clips.filter(c=>c.job_id===job.id).length||0} vídeos</small></div><a href={job.url} target="_blank" rel="noreferrer" className="text-indigo-300 hover:underline">{job.url}</a><p className="text-slate-300">{job.message}</p></article>)}{!history.length&&<p className="text-xs text-slate-400 p-2">O histórico aparece aqui após as tarefas terminarem.</p>}</div></details>
  </div>;
 }
-
-

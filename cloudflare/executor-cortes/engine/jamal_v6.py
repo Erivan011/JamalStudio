@@ -453,39 +453,17 @@ def build_clips(events, duration, cfg):
 def download_low_res(url, folder, height):
     folder.mkdir(exist_ok=True, parents=True)
     marker = folder / 'scan_v6_source_url.txt'
-    recorded_url = marker.read_text(encoding='utf-8').strip() if marker.is_file() else ''
-    if not recorded_url:
-        try:
-            recorded_url = json.loads((folder/'job.json').read_text(encoding='utf-8')).get('url', '')
-        except (OSError, ValueError, AttributeError):
-            recorded_url = ''
-    if recorded_url and recorded_url != url:
+    if marker.is_file() and marker.read_text(encoding='utf-8').strip() != url:
         say('URL de origem mudou. Limpando somente cache de analise anterior.', 'AVISO')
         for old in folder.glob('scan_v6.*'):
             if old.is_file():
                 old.unlink()
         (folder/'audio_v6_cache.npz').unlink(missing_ok=True)
-    elif not recorded_url:
-        # Sem marcador nem job.json nao e seguro associar um arquivo antigo a esta VOD.
-        for old in folder.glob('scan_v6.*'):
-            if old.is_file():
-                old.unlink()
-        (folder/'audio_v6_cache.npz').unlink(missing_ok=True)
-    # Grave a identidade da VOD antes de iniciar o pós-processamento do HLS.
-    # Se o processo for reiniciado depois do download mas durante o FixupM3u8,
-    # a próxima tentativa pode reaproveitar o MP4 finalizado sem baixar 1.8 GiB de novo.
-    marker.write_text(url, encoding='utf-8')
     found = sorted(folder.glob('scan_v6.*'))
     found = [f for f in found if f.suffix.lower() in ('.mp4','.mkv','.webm') and f.stat().st_size>100000]
-    for candidate in found:
-        try:
-            duration, *_ = probe(candidate)
-            if duration >= 15:
-                say(f'Usando live validada em cache: {candidate} ({seconds(duration)}).')
-                return candidate
-        except Exception as error:
-            say(f'Cache de video incompleto; sera baixado novamente: {type(error).__name__}.', 'AVISO')
-            candidate.unlink(missing_ok=True)
+    if found and marker.is_file() and marker.read_text(encoding='utf-8').strip() == url:
+        say(f'Usando live em cache: {found[0]}')
+        return found[0]
     template = str(folder/'scan_v6.%(ext)s')
     say(f'Baixando live de analise (ate {height}p). A live pode ocupar espaco em disco.')
     # yt-dlp Python library: evita dependencia de yt-dlp.exe no PATH.
@@ -499,17 +477,10 @@ def download_low_res(url, folder, height):
         dlp.download([url])
     found = [p for p in folder.glob('scan_v6.*')
              if p.suffix.lower() in ('.mp4','.mkv','.webm') and p.stat().st_size>100000]
-    valid = []
-    for candidate in found:
-        try:
-            duration, *_ = probe(candidate)
-            if duration >= 15:
-                valid.append((duration, candidate))
-        except Exception:
-            continue
-    if not valid:
+    if not found:
         raise RuntimeError('Falha: arquivo de analise nao foi baixado.')
-    return sorted(valid, key=lambda item: item[1].name)[0][1]
+    marker.write_text(url,encoding='utf-8')
+    return sorted(found)[0]
 
 
 def download_section(url, folder, start, end, quality, tag):
