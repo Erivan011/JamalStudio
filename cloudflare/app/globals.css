@@ -332,3 +332,40 @@ p {
  .generator-scan-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+
+/* Compacta a interface no celular e impede conteúdo dos cards de alargar a página. */
+@media (max-width: 640px) {
+  body main {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  body main section,
+  body main article,
+  body main .grid > * {
+    min-width: 0;
+  }
+
+  body main article,
+  body main article p,
+  body main article span,
+  body main article b {
+    overflow-wrap: anywhere;
+  }
+
+  body main .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body main aside,
+  body main section {
+    max-width: 100%;
+  }
+
+  body aside nav button {
+    min-height: 58px;
+    font-size: 10px;
+  }
+}
