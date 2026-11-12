@@ -34,7 +34,7 @@ try:
   file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(index)))
   target=folder/(file_id+'.mp4');status(f'Exportando candidato {index+1} de {len(candidates)}.',index/len(candidates)*100)
   if not target.exists():
-   subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-ss',str(start),'-i',str(src),'-t',str(end-start),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-threads','2','-preset','fast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',str(target)],check=True)
+   subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-ss',str(start),'-i',str(src),'-t',str(end-start),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-threads','1','-preset','fast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',str(target)],check=True)
   if target.stat().st_size>25*1024*1024:raise RuntimeError('Um candidato ultrapassou 25 MB. Reduza o intervalo do corte.')
   actual_duration=engine.probe(target)[0]
   assets.append({'id':file_id,'path':str(target.resolve()),'title':f"{row.get('tipo','Momento')} — {engine.seconds(instant)}",'start':start,'end':end,'duration':actual_duration})

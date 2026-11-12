@@ -14,7 +14,7 @@ from detector_v8 import classify,clips as base_clips
 class Reader:
     def __init__(self):
         self.engine=RapidOCR(params={
-            'EngineConfig.onnxruntime.intra_op_num_threads':2,
+            'EngineConfig.onnxruntime.intra_op_num_threads':1,
             'EngineConfig.onnxruntime.inter_op_num_threads':1,
             'Global.use_cls':False,'Global.log_level':'error',
             'Det.limit_type':'max','Det.limit_side_len':640})

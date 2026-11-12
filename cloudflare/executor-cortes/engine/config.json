@@ -20,7 +20,7 @@
   "pular_primeiros_segundos_audio": 90,
   "manter_trechos_baixados": false,
   "intervalo_scan_seg": 1.0,
-  "processos_ocr": 2,
+  "processos_ocr": 1,
   "regiao_vitoria": [
     0.18,
     0,

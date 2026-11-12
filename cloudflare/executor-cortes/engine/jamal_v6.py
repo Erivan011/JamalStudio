@@ -279,7 +279,7 @@ def capture_stream_frames(src, fps_interval, width, limit=None):
     outw = int(width)
     outh = max(2, 2*round((srch / srcw) * outw / 2))
     # fps=1/interval usa as marcas de tempo de entrada; 1o frame cai perto de zero.
-    cmd = ['ffmpeg','-nostdin','-hide_banner','-loglevel','error', '-i',str(src),
+    cmd = ['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-threads','1','-filter_threads','1','-i',str(src),
            *(['-t',str(limit)] if limit else []),
            '-vf',f'fps=1/{fps_interval},scale={outw}:{outh}', '-an',
            '-pix_fmt','bgr24','-f','rawvideo','pipe:1']
@@ -472,7 +472,7 @@ def download_low_res(url, folder, height):
     formats = f'bestvideo[height<={height}]+bestaudio/best[height<={height}]/best'
     opts = {'format':formats, 'outtmpl':template, 'noplaylist':True,
             'quiet':False, 'no_warnings':False, 'merge_output_format':'mp4',
-            'concurrent_fragment_downloads':4, 'retries':3,'fragment_retries':3, 'noprogress':False}
+            'concurrent_fragment_downloads':2, 'retries':3,'fragment_retries':3, 'noprogress':False}
     with yt_dlp.YoutubeDL(opts) as dlp:
         dlp.download([url])
     found = [p for p in folder.glob('scan_v6.*')
