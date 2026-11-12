@@ -23,7 +23,7 @@
     }
   ],
   "vars": {
-    "JAMAL_CLOUD_DEPLOYED": "0"
+    "JAMAL_CLOUD_DEPLOYED": "1"
   },
   "triggers": {
     "crons": [
