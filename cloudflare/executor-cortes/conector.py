@@ -92,7 +92,7 @@ def execute(api,job):
    if not 100<=path.stat().st_size<=25*1024*1024:raise ValueError('Arquivo fora do limite permitido.')
    meta={**clip,'jobId':job['id'],'claim':job['claim']}
    api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
-   api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))})
+   api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))},retries=6,timeout=90)
   if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
   api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} candidatos enviados. Revise antes de publicar.'});completed=True
  except KeyboardInterrupt:
