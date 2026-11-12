@@ -98,6 +98,11 @@ def execute(api,job):
  except KeyboardInterrupt:
   if process:terminate(process)
   if output_thread:output_thread.join(timeout=2)
+  try:
+   api.action({'action':'retry','id':job['id'],'claim':job['claim'],'message':'Executor interrompido pela plataforma; tarefa devolvida à fila para retomada.'},retries=1,timeout=8)
+   print('Tarefa devolvida à fila após interrupção do executor.',flush=True)
+  except Exception as error:
+   print('Não foi possível devolver a tarefa à fila antes do encerramento:',str(error),flush=True)
   raise
  except Exception as error:
   if process:terminate(process)
