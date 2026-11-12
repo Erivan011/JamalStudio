@@ -87,7 +87,7 @@ def main():
    if job:print('Processando tarefa',job['id']);execute(api,job)
    else:time.sleep(5)
   except urllib.error.HTTPError as error:
-   if error.code in (401,403):print('Aguardando o vínculo inicial do painel ou credenciais válidas.');time.sleep(15);continue
+   if error.code in (401,403):print(f'Painel recusou a conexão (HTTP {error.code}); confirme o vínculo e JAMAL_WORKER_TOKEN.');time.sleep(15);continue
    print('Servidor indisponível. Nova tentativa em 15s.');time.sleep(15)
   except KeyboardInterrupt:print('Executor encerrado.');return
   except Exception:print('Comunicação interrompida. Nova tentativa em 15s.');time.sleep(15)
