@@ -16,9 +16,9 @@ def status(message,progress=None):
  temp.write_text(json.dumps({'message':message,'progress':progress},ensure_ascii=False),encoding='utf-8')
  temp.replace(folder/'progress.json')
 
-def download_analysis_proxy(engine,url,work_folder,max_mb=320):
+def download_analysis_proxy(engine,url,work_folder,max_mb=320,stall_seconds=180):
  """Stream the VOD into a bounded OCR proxy; never stage the full HLS download."""
- import yt_dlp
+ import yt_dlp,queue,threading,time
  proxy=work_folder/'scan_cloud_v1.mp4'
  marker=work_folder/'scan_cloud_v1.json'
  partial=work_folder/'scan_cloud_v1.partial.mp4'
@@ -51,11 +51,44 @@ def download_analysis_proxy(engine,url,work_folder,max_mb=320):
           '-reconnect','1','-reconnect_streamed','1','-reconnect_delay_max','5']
  if http_headers:command+=['-headers',http_headers]
  command+=['-i',source,'-map','0:v:0','-an','-vf','fps=3,scale=640:-2',
-           '-c:v','libx264','-preset','ultrafast','-crf','18','-maxrate',f'{rate}k',
-           '-bufsize',f'{rate*2}k','-pix_fmt','yuv420p','-movflags','+faststart',str(partial)]
+           '-c:v','libx264','-threads','1','-preset','ultrafast','-crf','18','-maxrate',f'{rate}k',
+           '-bufsize',f'{rate*2}k','-pix_fmt','yuv420p','-progress','pipe:1','-stats_period','10',
+           '-movflags','+faststart',str(partial)]
  status('Preparando vídeo reduzido para o OCR, sem baixar a gravação completa.')
+ print(f'[PROXY] Iniciando preparação de {duration:.0f} s, limite {max_mb} MB, 640 px e 3 quadros/s.',flush=True)
+ process=None;reader=None
  try:
-  subprocess.run(command,check=True)
+  process=subprocess.Popen(command,stdout=subprocess.PIPE,text=True,bufsize=1)
+  messages=queue.Queue()
+  def read_progress():
+   try:
+    for line in process.stdout:messages.put(line.strip())
+   finally:
+    process.stdout.close();messages.put(None)
+  reader=threading.Thread(target=read_progress,daemon=True);reader.start()
+  advanced=time.monotonic();last_sec=-1.0;last_report=0.0
+  while True:
+   try:line=messages.get(timeout=1)
+   except queue.Empty:
+    if time.monotonic()-advanced>stall_seconds:
+     raise RuntimeError(f'Preparação sem avanço de vídeo por {stall_seconds:g} segundos. Confira os logs da fonte; nenhum clipe foi marcado como pronto.')
+    continue
+   if line is None:break
+   key,_,value=line.partition('=')
+   if key=='out_time_us':
+    try:sec=max(0,float(value)/1_000_000)
+    except ValueError:continue
+    now=time.monotonic()
+    if sec>last_sec:advanced=now;last_sec=sec
+    if now-last_report>=10:
+     pct=min(99.9,100*sec/duration)
+     mb=partial.stat().st_size/1024/1024 if partial.exists() else 0
+     message=f'Preparando análise: {pct:.1f}% | {sec:.0f}/{duration:.0f} s | {mb:.1f} MB.'
+     status(message,pct);print('[PROXY] '+message,flush=True);last_report=now
+    if partial.exists() and partial.stat().st_size>max_mb*1024*1024:
+     raise RuntimeError('O vídeo de análise ultrapassou o orçamento de disco durante a preparação.')
+  code=process.wait(timeout=30)
+  if code:raise RuntimeError(f'FFmpeg não concluiu o vídeo de análise (código {code}). Confira os logs da fonte.')
   actual=engine.probe(partial)[0]
   if actual<duration-2:raise RuntimeError('O vídeo de análise ficou incompleto; a tarefa não será tratada como concluída.')
   if partial.stat().st_size>max_mb*1024*1024:raise RuntimeError('O vídeo de análise ultrapassou o orçamento de disco.')
@@ -63,6 +96,11 @@ def download_analysis_proxy(engine,url,work_folder,max_mb=320):
   marker.write_text(json.dumps({'url':url,'duration':duration,'size':proxy.stat().st_size}),encoding='utf-8')
   return proxy
  except BaseException:
+  if process is not None and process.poll() is None:
+   process.terminate()
+   try:process.wait(timeout=5)
+   except subprocess.TimeoutExpired:process.kill();process.wait()
+  if reader is not None:reader.join(timeout=2)
   partial.unlink(missing_ok=True)
   raise
 
