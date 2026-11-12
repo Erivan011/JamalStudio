@@ -6,15 +6,14 @@ Este serviço recebe tarefas do painel privado, baixa a gravação da Kick, exec
 
 Use um serviço de processamento em segundo plano que suporte Docker, FFmpeg, conexões externas HTTPS e espaço temporário suficiente para uma live de várias horas. Não hospede este processo dentro do Worker do painel. O comando do contêiner é `python -u conector.py`; ele não abre portas nem fornece uma página pública.
 
-Defina exclusivamente no ambiente do serviço:
+Configure no ambiente do serviço Docker, usando o campo de segredos da hospedagem:
 
-- `JAMAL_WORKER_TOKEN`: chave privada correspondente a `JAMAL_CLOUD_TOKEN` do painel.
-- `JAMAL_SITE_ACCESS`: credencial de acesso de serviço do próprio site privado.
+- `JAMAL_WORKER_TOKEN`: gere a chave em **Gerador de cortes → Motor de cortes → Gerar chave do executor** e copie-a diretamente para a hospedagem. A chave aparece uma vez; se gerar outra, a anterior deixa de funcionar.
 - `JAMAL_WORKDIR`: opcional, diretório temporário (padrão `/tmp/jamal`).
 
-Não coloque credenciais no código, imagem Docker, arquivos públicos, formulário de URL ou repositório. A configuração deve ser feita pela hospedagem com segredos. Após a implantação e verificação, definir `JAMAL_CLOUD_DEPLOYED=1` no painel libera a criação de tarefas.
+O conector fala exclusivamente com `https://jamal-estudio-4904fc.jamalstudio.workers.dev` usando `X-Jamal-Device`. Não é necessário `JAMAL_SITE_ACCESS`, token de CI/CD nem expor credenciais ao painel. Depois de iniciar o contêiner, o painel detecta o executor por heartbeat; não altere `JAMAL_CLOUD_DEPLOYED` manualmente. A fila só libera quando o sinal estiver recente.
 
-O primeiro envio de uma tarefa pelo usuário autenticado vincula o executor à conta do proprietário. A fila possui posse exclusiva por tarefa, sessão temporária e heartbeat. Se o serviço for encerrado, uma sessão posterior poderá assumir a tarefa após o vencimento da anterior. O progresso não é simulado.
+Não coloque credenciais no código, imagem Docker, arquivos públicos ou repositório. Nunca envie a chave pelo chat. O executor trabalha por saída HTTPS, sem porta pública; o painel autentica tarefas, acompanha progresso e valida os arquivos. Se o serviço parar, o painel marca a conexão como ausente.
 
 ## Limites
 

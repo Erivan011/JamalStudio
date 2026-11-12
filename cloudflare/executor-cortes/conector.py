@@ -2,7 +2,7 @@
 import json,os,re,signal,shutil,subprocess,sys,threading,time,urllib.request,urllib.error,urllib.parse
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-EXPECTED='https://jamal-controle-organico.eerivansantos32.chatgpt.site'
+EXPECTED='https://jamal-estudio-4904fc.jamalstudio.workers.dev'
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
 OPENER=urllib.request.build_opener(NoRedirect)
@@ -10,15 +10,13 @@ def valid_url(value):return bool(re.fullmatch(r'https://kick\.com/jama1bieber/vi
 def load_config():
  origin=os.environ.get('JAMAL_ORIGIN',EXPECTED).rstrip('/')
  if origin!=EXPECTED and not re.fullmatch(r'https://[a-zA-Z0-9.-]+',origin):raise ValueError('JAMAL_ORIGIN precisa ser uma origem HTTPS sem caminho.')
- cfg={'site':origin,'deviceToken':os.environ.get('JAMAL_WORKER_TOKEN',''),'siteAccess':os.environ.get('JAMAL_SITE_ACCESS','')}
+ cfg={'site':origin,'deviceToken':os.environ.get('JAMAL_WORKER_TOKEN','')}
  if not re.fullmatch('[a-f0-9]{64}',cfg['deviceToken']):raise ValueError('JAMAL_WORKER_TOKEN ausente ou inválido.')
- if origin==EXPECTED and not cfg['siteAccess']:raise ValueError('JAMAL_SITE_ACCESS ausente.')
  return cfg
 class Api:
  def __init__(self,cfg):self.cfg=cfg
  def request(self,path,data,extra=None):
-  headers={'Content-Type':'application/json','OAI-Sites-Authorization':'Bearer '+self.cfg['siteAccess'],'X-Jamal-Device':self.cfg['deviceToken']};
-  if not self.cfg['siteAccess']:headers.pop('OAI-Sites-Authorization',None)
+  headers={'Content-Type':'application/json','X-Jamal-Device':self.cfg['deviceToken']}
   headers.update(extra or {})
   raw=json.dumps(data).encode() if isinstance(data,dict) else data
   req=urllib.request.Request(self.cfg['site']+path,data=raw,headers=headers,method='POST')
