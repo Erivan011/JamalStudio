@@ -586,9 +586,9 @@ export default function Dashboard({ preview }: { preview: boolean }) {
   ] as const;
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#09090b] text-[#f0f6fc]">
+    <div className="dashboard-shell min-h-screen flex flex-col lg:flex-row bg-[#09090b] text-[#f0f6fc]">
       {/* SIDEBAR */}
-      <aside className="w-full lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#0d0e11] border-b lg:border-b-0 lg:border-r border-[#1e2d3d] flex flex-col z-20">
+      <aside className="dashboard-sidebar w-full lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#0d0e11] border-b lg:border-b-0 lg:border-r border-[#1e2d3d] flex flex-col z-20">
         <div className="p-5 flex items-center justify-between lg:justify-start gap-3.5 border-b border-[#1e2d3d]/70">
           <a
             href="#top"
@@ -774,9 +774,9 @@ export default function Dashboard({ preview }: { preview: boolean }) {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main id="top" className="flex-1 lg:ml-64 min-w-0">
+      <main id="top" className="dashboard-main flex-1 lg:ml-64 min-w-0">
         {/* Topbar */}
-        <header className="h-16 border-b border-[#1e2d3d] bg-[#090e15]/80 backdrop-blur-md sticky top-0 z-10 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="dashboard-topbar h-16 border-b border-[#1e2d3d] bg-[#090e15]/80 backdrop-blur-md sticky top-0 z-10 px-4 sm:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[#7e95ab]">
             <span>Jamal Controle</span>
             <ChevronRight size={14} />
@@ -806,15 +806,15 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           </div>
         </header>
 
-        <div className="max-w-[1440px] mx-auto p-4 sm:p-8 space-y-6">
+        <div className="dashboard-content max-w-[1440px] mx-auto p-4 sm:p-8 space-y-6">
           {/* Hero Row */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#38f2d7]/10 border border-[#38f2d7]/25 text-[#38f2d7] text-[11px] font-bold tracking-wider uppercase mb-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#38f2d7]" />
                 Crescimento Orgânico & Métricas Reais
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <h1 className="dashboard-title text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 {tab === 'overview'
                   ? 'Cada corte, um próximo passo.'
                   : tab === 'content'
@@ -823,7 +823,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   ? 'Constância sem correria.'
                   : tab==='generator'?'Da live ao próximo corte.':'Teste. Compare. Aprenda.'}
               </h1>
-              <p className="text-sm text-[#9fb3c8] mt-1.5 max-w-2xl">
+              <p className="dashboard-subtitle text-sm text-[#9fb3c8] mt-1.5 max-w-2xl">
                 {tab === 'overview'
                   ? 'Transforme as lives da Kick em cortes magnéticos no TikTok e Instagram — separando com clareza o que veio no orgânico.'
                   : tab === 'content'
@@ -905,9 +905,9 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               <Channels preview={preview} clips={state.clips} onCuts={()=>setTab('generator')}/>
               <p className="text-xs text-amber-200/80">Os indicadores abaixo resumem o catálogo salvo. Veja a data de coleta por rede acima; registros manuais antigos podem divergir dos aplicativos.</p>
               {/* 4 KPI CARDS */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {/* KPI 1: Confirmed Organic Views */}
-                <section className="p-5 rounded-2xl bg-gradient-to-br from-[#122829] via-[#0e1822] to-[#0e1621] border border-[#2b5451] flex flex-col justify-between relative overflow-hidden">
+                <section className="dashboard-kpi p-5 rounded-2xl bg-gradient-to-br from-[#122829] via-[#0e1822] to-[#0e1621] border border-[#2b5451] flex flex-col justify-between relative overflow-hidden">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#9fb3c8]">
                     <span>Views orgânicas confirmadas</span>
                     <span className="w-8 h-8 rounded-lg bg-[#38f2d7]/15 text-[#38f2d7] grid place-items-center">
@@ -943,7 +943,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
 
                 {/* KPI 2: Unseparated / Paid Views */}
-                <section className="p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
+                <section className="dashboard-kpi p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#9fb3c8]">
                     <span>Views sem divisão / Misto</span>
                     <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-300 grid place-items-center">
@@ -972,7 +972,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
 
                 {/* KPI 3: Average Watch & Retention */}
-                <section className="p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
+                <section className="dashboard-kpi p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#9fb3c8]">
                     <span>Tempo médio assistido</span>
                     <span className="w-8 h-8 rounded-lg bg-purple-500/15 text-purple-300 grid place-items-center">
@@ -1006,7 +1006,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
 
                 {/* KPI 4: Weekly Schedule Progress */}
-                <section className="p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
+                <section className="dashboard-kpi p-5 rounded-2xl bg-[#0e1621] border border-[#1e2d3d] flex flex-col justify-between">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#9fb3c8]">
                     <span>Cortes na agenda vs. Meta</span>
                     <span className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-300 grid place-items-center">
