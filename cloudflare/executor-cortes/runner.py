@@ -9,7 +9,7 @@ def status(message,progress=None):
 try:
  import jamal_v6 as engine
  engine.tools_ok(True)
- cfg=engine.read_config();cfg['max_clipes_por_live']=job['options']['maxClips'];cfg['qualidade_analise']=720
+ cfg=engine.read_config();cfg['max_clipes_por_live']=job['options']['maxClips'];cfg['qualidade_analise']=480
  status('Baixando a gravação de análise. A duração depende do tamanho da live.')
  src=engine.download_low_res(job['url'],folder,720)
  duration,*_=engine.probe(src)
