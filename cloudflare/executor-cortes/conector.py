@@ -16,7 +16,7 @@ def load_config():
 class Api:
  def __init__(self,cfg):self.cfg=cfg
  def request(self,path,data,extra=None):
-  headers={'Content-Type':'application/json','X-Jamal-Device':self.cfg['deviceToken']}
+  headers={'Content-Type':'application/json','User-Agent':'JamalExecutor/1.0','X-Jamal-Device':self.cfg['deviceToken']}
   headers.update(extra or {})
   raw=json.dumps(data).encode() if isinstance(data,dict) else data
   req=urllib.request.Request(self.cfg['site']+path,data=raw,headers=headers,method='POST')
