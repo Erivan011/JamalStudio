@@ -9,7 +9,7 @@ const metadata=z.object({id:uuid,jobId:uuid,claim:uuid,title:z.string().min(1).m
 const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
 async function storeChunks(request:Request,id:string,owner:string,length:number){
  const reader=request.body?.getReader();if(!reader)throw Error('Arquivo vazio.');
- let received=0,index=0,used=0,firstCount=0,pending=new Uint8Array(CHUNK),first=new Uint8Array(8),batch=[];
+ let received=0,index=0,used=0,firstCount=0,pending=new Uint8Array(CHUNK),first=new Uint8Array(8),batch:Array<ReturnType<ReturnType<typeof db>['prepare']>>=[];
  const flushBatch=async()=>{if(batch.length){await db().batch(batch);batch=[]}};
  try{
   while(true){
@@ -43,7 +43,7 @@ export async function POST(request:Request){let stage='authorize';try{
  if(existing&&existing.size===length){
   if(!existing.r2_key.startsWith('d1:')){await request.body?.cancel().catch(()=>{});return json({id:data.id,storage:'R2',size:length,alreadyStored:true});}
   const saved=await db().prepare('SELECT COUNT(*) AS n FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).first<{n:number}>();
-  if((saved?.n||0)===expected){void request.body?.cancel();return json({id:data.id,storage:'D1',size:length,alreadyStored:true});}
+  if((saved?.n||0)===expected){await request.body?.cancel().catch(()=>{});return json({id:data.id,storage:'D1',size:length,alreadyStored:true});}
  }
  stage='budget-check';const used=await db().prepare('SELECT COALESCE(SUM(size),0) AS total FROM generator_clips WHERE owner=? AND id<>?').bind(device.owner,data.id).first<{total:number}>();
  if((used?.total||0)+length>CLIP_BUDGET)return json({error:'Limite gratuito de 300 MB para vídeos atingido. Exclua clipes antigos no painel e tente novamente.'},507);
