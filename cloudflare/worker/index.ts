@@ -8,6 +8,7 @@ import * as jobs from '@/app/api/generator/worker/route';
 import * as media from '@/app/api/generator/file/route';
 import {ingestChannels} from '@/lib/channel-writer';
 import {metricoolRoute,collectMetrics} from './metricool';
+import {kickRoute,collectKick} from './kick';
 import {authRoute,json,userFor,sameOrigin,sha} from './auth';
 async function handle(r:Request){const path=new URL(r.url).pathname;
  if(path.startsWith('/api/auth/'))return authRoute(r,path);
@@ -22,6 +23,7 @@ async function handle(r:Request){const path=new URL(r.url).pathname;
  if(path.startsWith('/api/')&&!user)return json({error:'Entre para acessar os dados privados.'},401);
  if(path.startsWith('/api/')&&!['GET','HEAD'].includes(r.method)&&!sameOrigin(r))return json({error:'Origem não autorizada.'},403);
  return privateIdentity.run(user,async()=>{
+  if(path.startsWith('/api/kick/'))return kickRoute(r,path);
   if(path.startsWith('/api/metricool/'))return metricoolRoute(r,path);
   if(path==='/api/state'){if(r.method==='GET')return state.GET();if(r.method==='PUT')return state.PUT(r)}
   if(path==='/api/live'&&r.method==='GET')return live.GET(r);
@@ -33,6 +35,6 @@ async function handle(r:Request){const path=new URL(r.url).pathname;
   return env.ASSETS.fetch(r);
  });
 }
-export default {scheduled(_event:ScheduledController,_bindings:Cloudflare.Env,ctx:ExecutionContext){ctx.waitUntil(collectMetrics())},async fetch(r:Request){try{
+export default {scheduled(_event:ScheduledController,_bindings:Cloudflare.Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([collectMetrics(),collectKick()]))},async fetch(r:Request){try{
  const response=await handle(r);const result=new Response(response.body,response);result.headers.set('X-Content-Type-Options','nosniff');result.headers.set('Referrer-Policy','same-origin');result.headers.set('X-Frame-Options','DENY');return result;
 }catch{return json({error:'Não foi possível concluir. Confira a configuração da hospedagem.'},503)}}};
