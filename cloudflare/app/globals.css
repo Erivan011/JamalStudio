@@ -355,7 +355,7 @@ p {
     overflow-wrap: anywhere;
   }
 
-  body main .grid {
+  body main .grid:not(.dashboard-kpi-grid) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
