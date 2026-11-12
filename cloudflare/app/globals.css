@@ -419,3 +419,138 @@ p {
   .dashboard-kpi { transition: none; }
   .dashboard-kpi:hover { transform: none; }
 }
+
+
+/* Refinamento transversal: hierarquia, superfícies e interação. */
+::selection { color: #041b19; background: #65f5df; }
+html { scroll-behavior: smooth; }
+body { line-height: 1.5; }
+.dashboard-shell {
+  background:
+    radial-gradient(ellipse at 80% 2%, rgba(56,242,215,.045), transparent 28rem),
+    #080c12;
+}
+.dashboard-sidebar { backdrop-filter: blur(18px); }
+.dashboard-sidebar nav button { min-height: 42px; }
+.dashboard-sidebar nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--cyan), 0 8px 20px rgba(0,0,0,.13);
+}
+.dashboard-topbar {
+  background: rgba(9,14,21,.88);
+  border-color: rgba(92,122,148,.2);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+.dashboard-content { max-width: 1480px; }
+.dashboard-content > * { min-width: 0; }
+.dashboard-hero {
+  border-color: rgba(73,207,190,.2);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(56,242,215,.1), transparent 34rem),
+    linear-gradient(125deg, rgba(17,32,42,.96), rgba(10,16,24,.98) 68%);
+}
+.dashboard-title { letter-spacing: -.035em; }
+.dashboard-subtitle { color: #a9bac9; }
+.dashboard-content section.rounded-2xl.border,
+.dashboard-content article.rounded-2xl.border {
+  border-color: rgba(86,112,135,.27);
+  box-shadow: 0 12px 28px rgba(0,0,0,.12);
+}
+.dashboard-content section.rounded-2xl.border:hover {
+  border-color: rgba(86,150,153,.38);
+}
+.dashboard-content button,
+.generator button,
+.dashboard-content a {
+  -webkit-tap-highlight-color: transparent;
+}
+.dashboard-content button:not(:disabled),
+.generator button:not(:disabled) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.dashboard-content button:not(:disabled):active,
+.generator button:not(:disabled):active { transform: translateY(1px); }
+.dashboard-content input,
+.dashboard-content select,
+.dashboard-content textarea,
+.generator input,
+.generator select,
+.generator textarea { color-scheme: dark; }
+.dashboard-content table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.dashboard-content th {
+  color: #a9bac9;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .035em;
+}
+.dashboard-content td,
+.dashboard-content th { border-color: rgba(86,112,135,.2); }
+.dashboard-content [role="group"][aria-label="Filtrar rede"] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #365064 transparent;
+}
+.dashboard-content [role="group"][aria-label="Filtrar rede"] button { flex: 0 0 auto; min-height: 40px; }
+.dashboard-content [role="status"],
+.dashboard-content [role="alert"],
+.generator [role="status"],
+.generator [role="alert"] { line-height: 1.5; overflow-wrap: anywhere; }
+
+@media (min-width: 1024px) {
+  .dashboard-sidebar { background: rgba(10,15,22,.96); }
+  .dashboard-content { padding-top: 28px; }
+  .dashboard-hero { min-height: 178px; }
+}
+@media (max-width: 1023px) {
+  .dashboard-content { padding-bottom: max(96px, calc(88px + env(safe-area-inset-bottom))); }
+}
+@media (max-width: 640px) {
+  html, body { scroll-padding-bottom: 100px; }
+  .dashboard-content { gap: 14px !important; }
+  .dashboard-content > .dashboard-hero { align-items: stretch; }
+  .dashboard-hero [role="group"][aria-label="Filtrar rede"] {
+    width: 100%;
+    align-self: stretch;
+    border-radius: 12px;
+    padding: 4px;
+    overscroll-behavior-x: contain;
+  }
+  .dashboard-hero [role="group"][aria-label="Filtrar rede"] button {
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+  .dashboard-content section.rounded-2xl.border,
+  .dashboard-content article.rounded-2xl.border { border-radius: 15px; }
+  .dashboard-content button,
+  .generator button,
+  .dashboard-content a { min-height: 40px; }
+  .dashboard-content button svg,
+  .generator button svg { flex: 0 0 auto; }
+  .dashboard-kpi:hover { transform: none; }
+  .dashboard-content [role="status"].fixed {
+    right: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    left: 12px;
+    justify-content: flex-start;
+  }
+  .dashboard-content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dashboard-content th,
+  .dashboard-content td { white-space: nowrap; }
+  .generator-job-top,
+  .generator-job-footer { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
