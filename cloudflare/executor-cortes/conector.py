@@ -49,13 +49,19 @@ def execute(api,job):
     failures+=1
    except Exception:failures+=1
    if failures>=3:cancelled.set();return
- thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None
+ thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None;output_thread=None;completed=False
  try:
   with (folder/'execucao.log').open('a',encoding='utf-8') as log:
    kwargs={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
-   process=subprocess.Popen([sys.executable,'-u',str(ROOT/'runner.py'),str(job_file)],cwd=ROOT,stdout=log,stderr=log,**kwargs)
+   process=subprocess.Popen([sys.executable,'-u',str(ROOT/'runner.py'),str(job_file)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1,**kwargs)
+   def relay_output():
+    if process.stdout is None:return
+    for line in process.stdout:
+     log.write(line);log.flush();print('Motor Jamal: '+line.rstrip(),flush=True)
+   output_thread=threading.Thread(target=relay_output,daemon=True);output_thread.start()
    while process.poll() is None:
     if cancelled.wait(.5):terminate(process);raise RuntimeError('Tarefa interrompida: cancelamento, conexão revogada ou comunicação indisponível.')
+   output_thread.join(timeout=3)
   if process.returncode:raise RuntimeError('O detector falhou. Confira execucao.log na pasta da tarefa.')
   clips=json.loads((folder/'results.json').read_text(encoding='utf-8'))['clips']
   for i,clip in enumerate(clips):
@@ -67,17 +73,20 @@ def execute(api,job):
    api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
    api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))})
   if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
-  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} candidatos enviados. Revise antes de publicar.'})
+  api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':True,'message':f'{len(clips)} candidatos enviados. Revise antes de publicar.'});completed=True
  except KeyboardInterrupt:
   if process:terminate(process)
+  if output_thread:output_thread.join(timeout=2)
   raise
  except Exception as error:
   if process:terminate(process)
+  if output_thread:output_thread.join(timeout=2)
   try:api.action({'action':'finish','id':job['id'],'claim':job['claim'],'ok':False,'message':str(error)[:450]})
   except Exception:pass
   print('Tarefa não concluída:',str(error))
  finally:
-  finished.set();thread.join(timeout=2);shutil.rmtree(folder,ignore_errors=True)
+  finished.set();thread.join(timeout=2)
+  if completed:shutil.rmtree(folder,ignore_errors=True)
 def main():
  cfg=load_config();api=Api(cfg)
  print('JAMAL — Executor privado na nuvem. Aguardando tarefas do painel.')

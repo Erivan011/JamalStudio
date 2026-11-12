@@ -6,7 +6,7 @@
   "limite_combate_para_kill_unica": 42,
   "qualidade_analise": 720,
   "qualidade_render": 1080,
-  "largura_scan": 1280,
+  "largura_scan": 960,
   "fps_saida": 30,
   "crf_saida": 21,
   "preset_saida": "veryfast",
@@ -33,5 +33,5 @@
     0.82,
     0.87
   ],
-  "intervalo_local_seg": 1.0
+  "intervalo_local_seg": 1.25
 }
