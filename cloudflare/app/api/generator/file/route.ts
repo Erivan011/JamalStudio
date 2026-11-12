@@ -13,7 +13,7 @@ async function storeChunks(request:Request,id:string,owner:string,length:number)
  const flushBatch=async()=>{if(batch.length){await db().batch(batch);batch=[]}};
  try{
   while(true){
-   const {done,value}=await reader.read();if(done)break;
+   const {done,value}=await reader.read();if(done)break;if(!value)continue;
    if(received+value.byteLength>length)throw Error('Arquivo maior que o tamanho informado.');
    if(firstCount<8){const n=Math.min(8-firstCount,value.byteLength);first.set(value.subarray(0,n),firstCount);firstCount+=n;if(firstCount===8&&String.fromCharCode(...first.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');}
    received+=value.byteLength;
@@ -29,10 +29,10 @@ async function storeChunks(request:Request,id:string,owner:string,length:number)
  }catch(error){await reader.cancel().catch(()=>{});throw error;}
  finally{reader.releaseLock();}
 }
-export async function POST(request:Request){try{
+export async function POST(request:Request){let stage='authorize';try{
  const device=await worker(request);if(!device)return json({error:'Conector não autorizado.'},401);
  const length=Number(request.headers.get('content-length')||0);if(!Number.isInteger(length)||length<100||length>MAX)return json({error:'Cada MP4 deve ter no máximo 25 MB.'},413);
- const header=request.headers.get('x-jamal-file')||'';if(header.length>3000)return json({error:'Metadados inválidos.'},400);
+ stage='metadata';const header=request.headers.get('x-jamal-file')||'';if(header.length>3000)return json({error:'Metadados inválidos.'},400);
  const parsed=metadata.safeParse(JSON.parse(decodeURIComponent(header)));if(!parsed.success)return json({error:'Metadados inválidos.'},400);const data=parsed.data;
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
  const existing=await db().prepare('SELECT id,owner,job_id,size,r2_key FROM generator_clips WHERE id=?').bind(data.id).first<{id:string;owner:string;job_id:string;size:number;r2_key:string}>();
@@ -41,20 +41,20 @@ export async function POST(request:Request){try{
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
  const expected=Math.ceil(length/CHUNK);
  if(existing&&existing.size===length){
-  if(!existing.r2_key.startsWith('d1:')){void request.body?.cancel();return json({id:data.id,storage:'R2',size:length,alreadyStored:true});}
+  if(!existing.r2_key.startsWith('d1:')){await request.body?.cancel().catch(()=>{});return json({id:data.id,storage:'R2',size:length,alreadyStored:true});}
   const saved=await db().prepare('SELECT COUNT(*) AS n FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).first<{n:number}>();
   if((saved?.n||0)===expected){void request.body?.cancel();return json({id:data.id,storage:'D1',size:length,alreadyStored:true});}
  }
- const used=await db().prepare('SELECT COALESCE(SUM(size),0) AS total FROM generator_clips WHERE owner=? AND id<>?').bind(device.owner,data.id).first<{total:number}>();
+ stage='budget-check';const used=await db().prepare('SELECT COALESCE(SUM(size),0) AS total FROM generator_clips WHERE owner=? AND id<>?').bind(device.owner,data.id).first<{total:number}>();
  if((used?.total||0)+length>CLIP_BUDGET)return json({error:'Limite gratuito de 300 MB para vídeos atingido. Exclua clipes antigos no painel e tente novamente.'},507);
  if(existing)await db().batch([db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner),db().prepare('DELETE FROM generator_clips WHERE id=? AND owner=?').bind(data.id,device.owner)]);
  else await db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner).run();
- await storeChunks(request,data.id,device.owner,length);
+ stage='streaming-chunks';await storeChunks(request,data.id,device.owner,length);
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
- await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
+ stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
  if(existing?.r2_key&&!existing.r2_key.startsWith('d1:'))try{await env.BUCKET?.delete(existing.r2_key)}catch{}
  return json({id:data.id,storage:'D1',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
- }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId},503)}}
+ }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId,stage},503)}}
 export async function GET(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{
  const url=new URL(request.url),id=uuid.safeParse(url.searchParams.get('id'));if(!id.success)return json({error:'Arquivo inválido.'},400);
  const row=await db().prepare('SELECT r2_key,size FROM generator_clips WHERE id=? AND owner=?').bind(id.data,user.userId).first<{r2_key:string;size:number}>();if(!row)return json({error:'Arquivo não encontrado.'},404);
