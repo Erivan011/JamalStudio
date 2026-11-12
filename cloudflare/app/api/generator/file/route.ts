@@ -63,7 +63,6 @@ export async function POST(request:Request){let stage='authorize';try{
  stage='streaming-chunks';await storeChunks(request,data.id,device.owner,length);
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
  stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
- if(existing?.r2_key&&!existing.r2_key.startsWith('d1:'))try{await env.BUCKET?.delete(existing.r2_key)}catch{}
  return json({id:data.id,storage:'D1',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
  }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId,stage},503)}}
 export async function GET(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{
