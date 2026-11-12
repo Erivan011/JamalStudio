@@ -87,7 +87,20 @@ def main():
    if job:print('Processando tarefa',job['id']);execute(api,job)
    else:time.sleep(5)
   except urllib.error.HTTPError as error:
-   if error.code in (401,403):print(f'Painel recusou a conexão (HTTP {error.code}; servidor={error.headers.get("server","-")}; desafio={error.headers.get("cf-mitigated","-")}; cf-ray={error.headers.get("cf-ray","-")}).');time.sleep(15);continue
+   if error.code in (401,403):
+    detail='sem detalhe'
+    try:
+     payload=error.read(4096).decode('utf-8','replace')
+     try:
+      parsed=json.loads(payload);value=parsed.get('error') or parsed.get('message')
+      if isinstance(value,str):detail=' '.join(value.split())[:180]
+     except ValueError:
+      code=re.search(r'(?i)(?:error code|code)\\s*[:#]?\\s*(\\d{4})',payload)
+      title=re.search(r'(?is)<title[^>]*>(.*?)</title>',payload)
+      if code:detail='código '+code.group(1)
+      elif title:detail=' '.join(re.sub(r'<[^>]+>',' ',title.group(1)).split())[:120]
+    except Exception:pass
+    print(f'Painel recusou a conexão (HTTP {error.code}; servidor={error.headers.get("server","-")}; desafio={error.headers.get("cf-mitigated","-")}; cf-ray={error.headers.get("cf-ray","-")}; resposta={detail}).');time.sleep(15);continue
    print('Servidor indisponível. Nova tentativa em 15s.');time.sleep(15)
   except KeyboardInterrupt:print('Executor encerrado.');return
   except Exception:print('Comunicação interrompida. Nova tentativa em 15s.');time.sleep(15)
