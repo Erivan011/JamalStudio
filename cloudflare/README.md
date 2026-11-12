@@ -133,3 +133,12 @@ Para corrigir uma instalação que já criou a base, substitua SOMENTE publicar.
 ## Senha no terminal — versão 1.0.4
 
 Mínimo de 10 caracteres. A leitura oculta usa a edição padrão do terminal e mostra apenas a quantidade de caracteres recebida. Uma confirmação diferente pode ser repetida sem fechar o assistente. Para atualizar a instalação existente, copie apenas publicar.mjs, login-chrome.mjs e senha-terminal.mjs desta versão para a pasta anterior. Preserve wrangler.json e .deploy.
+
+
+## Métricas da Kick
+
+A integração lê o endpoint oficial `GET /public/v1/channels` com OAuth e escopo mínimo `channel:read`. No Kick Dev, habilite 2FA, crie um app e cadastre como Redirect URL:
+
+`https://jamal-estudio-4904fc.jamalstudio.workers.dev/api/kick/callback`
+
+Cadastre `KICK_CLIENT_ID` e `KICK_CLIENT_SECRET` como secrets no Worker Cloudflare; não os adicione ao GitHub, arquivos do projeto ou chat. Os tokens OAuth do canal ficam criptografados no D1 usando `JAMAL_ENCRYPTION_KEY`. A API oficial atual informa dados do canal, inscritos ativos e espectadores quando há live; este endpoint não fornece seguidores nem lista de VODs. Esses valores permanecem vazios no painel e não são estimados.
