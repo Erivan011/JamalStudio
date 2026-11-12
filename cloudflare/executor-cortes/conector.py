@@ -80,6 +80,16 @@ def terminate(process):
  try:process.wait(timeout=10)
  except subprocess.TimeoutExpired:process.kill()
 
+def relay_output(process,log_path):
+ # A thread owns the log handle for its entire lifetime, including shutdown.
+ if process.stdout is None:return
+ with log_path.open('a',encoding='utf-8') as log:
+  try:
+   for line in process.stdout:
+    log.write(line);log.flush();print('Motor Jamal: '+line.rstrip(),flush=True)
+  finally:
+   process.stdout.close()
+
 def execute(api,job):
  raw_url=str(job.get('url','')).strip().split('?')[0].rstrip('/')
  if not valid_url(raw_url):raise ValueError('A tarefa não contém uma VOD permitida.')
@@ -105,17 +115,12 @@ def execute(api,job):
     print('Sinal do painel instável; mantendo a análise e tentando renovar a conexão.',flush=True);failures=0
  thread=threading.Thread(target=heartbeat,daemon=True);thread.start();process=None;output_thread=None;completed=False;transient_err=False
  try:
-  with (folder/'execucao.log').open('a',encoding='utf-8') as log:
-   kwargs={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
-   process=subprocess.Popen([sys.executable,'-u',str(ROOT/'runner.py'),str(job_file)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1,**kwargs)
-   def relay_output():
-    if process.stdout is None:return
-    for line in process.stdout:
-     log.write(line);log.flush();print('Motor Jamal: '+line.rstrip(),flush=True)
-   output_thread=threading.Thread(target=relay_output,daemon=True);output_thread.start()
-   while process.poll() is None:
-    if cancelled.wait(.5):terminate(process);raise RuntimeError('Tarefa interrompida: cancelamento, conexão revogada ou comunicação indisponível.')
-   output_thread.join(timeout=3)
+  kwargs={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
+  process=subprocess.Popen([sys.executable,'-u',str(ROOT/'runner.py'),str(job_file)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1,**kwargs)
+  output_thread=threading.Thread(target=relay_output,args=(process,folder/'execucao.log'),daemon=True);output_thread.start()
+  while process.poll() is None:
+   if cancelled.wait(.5):terminate(process);raise RuntimeError('Tarefa interrompida: cancelamento, conexão revogada ou comunicação indisponível.')
+  output_thread.join(timeout=3)
   if process.returncode:raise RuntimeError('O detector falhou. Confira execucao.log na pasta da tarefa.')
   clips=json.loads((folder/'results.json').read_text(encoding='utf-8'))['clips']
   for i,clip in enumerate(clips):
@@ -159,7 +164,7 @@ def execute(api,job):
  finally:
   finished.set();thread.join(timeout=2)
   # Limpa a pasta se concluiu ou se falhou definitivamente (evita vazamento de disco na Hostless Cloud)
-  if completed:
+  if completed and (output_thread is None or not output_thread.is_alive()):
    shutil.rmtree(folder,ignore_errors=True)
 
 def main():
