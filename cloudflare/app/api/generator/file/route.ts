@@ -25,7 +25,7 @@ export async function POST(request:Request){try{
  if(existing)statements.push(db().prepare('DELETE FROM generator_clip_chunks WHERE clip_id=? AND owner=?').bind(data.id,device.owner));
  for(let offset=0,index=0;offset<bytes.byteLength;offset+=CHUNK,index++){
   const part=bytes.slice(offset,Math.min(offset+CHUNK,bytes.byteLength));
-  statements.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(data.id,device.owner,index,part.buffer as ArrayBuffer));
+  statements.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(data.id,device.owner,index,part));
  }
  statements.push(db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET size=excluded.size,duration=excluded.duration WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,bytes.byteLength,'d1:'+data.id,Date.now()));
  await db().batch(statements);
@@ -42,13 +42,13 @@ export async function GET(request:Request){const user=await getChatGPTUser();if(
   const object=await env.BUCKET.get(row.r2_key,{range:{offset:start,length:end-start+1}});if(!object)return json({error:'Arquivo indisponível.'},404);
   return new Response(request.method==='HEAD'?null:object.body,{status:partial?206:200,headers:{...headers,'Content-Length':String(end-start+1),'Content-Disposition':`${url.searchParams.get('download')==='1'?'attachment':'inline'}; filename="Jamal_${id.data}.mp4"`,...(partial?{'Content-Range':`bytes ${start}-${end}/${row.size}`}:{})}});
  }
- let payload:Uint8Array|undefined;
+ let payload:ArrayBuffer|undefined;
  if(request.method!=='HEAD'){
   const first=Math.floor(start/CHUNK),last=Math.floor(end/CHUNK);
   const result=await db().prepare('SELECT chunk_index,data FROM generator_clip_chunks WHERE clip_id=? AND owner=? AND chunk_index BETWEEN ? AND ? ORDER BY chunk_index').bind(id.data,user.userId,first,last).all<{chunk_index:number;data:ArrayBuffer|Uint8Array}>();
   const selectedBytes=new Uint8Array(end-start+1);let copied=0;
   for(const item of result.results||[]){const chunk=item.data instanceof ArrayBuffer?new Uint8Array(item.data):new Uint8Array(item.data);const origin=item.chunk_index*CHUNK,from=Math.max(start,origin),to=Math.min(end+1,origin+chunk.byteLength);if(to>from){selectedBytes.set(chunk.subarray(from-origin,to-origin),from-start);copied+=to-from}}
-  if(copied!==selectedBytes.byteLength)return json({error:'Arquivo incompleto na base.'},503);payload=selectedBytes;
+  if(copied!==selectedBytes.byteLength)return json({error:'Arquivo incompleto na base.'},503);payload=selectedBytes.buffer;
  }
  return new Response(payload||null,{status:partial?206:200,headers:{...headers,'Content-Length':String(end-start+1),'Content-Disposition':`${url.searchParams.get('download')==='1'?'attachment':'inline'}; filename="Jamal_${id.data}.mp4"`,...(partial?{'Content-Range':`bytes ${start}-${end}/${row.size}`}:{})}});
  }catch{return json({error:'Não foi possível abrir o vídeo.'},503)}}
