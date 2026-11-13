@@ -61,7 +61,7 @@ class Api:
     if attempt>=retries:
      try:
       detail=' '.join(error.read(800).decode('utf-8','replace').split())
-      if detail:print(f'API HTTP {error.code}: {detail[:500]}',flush=True)
+      if detail:print(f'API {path} HTTP {error.code}: {detail[:500]}',flush=True)
      except Exception:pass
      raise
     try:
@@ -74,6 +74,27 @@ class Api:
     time.sleep(min(20,2**attempt))
   raise RuntimeError('A comunicação falhou após as tentativas temporárias.')
  def action(self,data,**kwargs):return self.request('/api/generator/worker',data,**kwargs)
+ def upload(self,path,meta,on_progress=None):
+  # A small idempotent request per part gives each transfer its own CPU budget.
+  # The panel publishes metadata only after all parts have been confirmed.
+  size=path.stat().st_size;part_size=196608
+  headers={'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta)),
+           'X-Jamal-Upload':'parts-v1','X-Jamal-Total-Size':str(size)}
+  with path.open('rb') as source:
+   index=0
+   while True:
+    part=source.read(part_size)
+    if not part:break
+    stored=self.request('/api/generator/file',part,{**headers,'X-Jamal-Part':str(index)},retries=6,timeout=45)
+    if stored.get('id')!=meta['id']:raise RuntimeError('O painel não confirmou o bloco do MP4.')
+    if stored.get('alreadyStored'):return stored
+    if stored.get('part')!=index or stored.get('size')!=len(part):raise RuntimeError('Confirmação de bloco inválida.')
+    index+=1
+    if on_progress:on_progress(min(size,index*part_size),size)
+  stored=self.request('/api/generator/file',b'',{**headers,'X-Jamal-Part':'complete'},retries=6,timeout=45)
+  if stored.get('id')!=meta['id'] or not (stored.get('complete') or stored.get('alreadyStored')):
+   raise RuntimeError('O painel não confirmou a publicação do MP4 completo.')
+  return stored
 
 def terminate(process):
  if process.poll() is not None:return
@@ -134,7 +155,11 @@ def execute(api,job):
    if not 100<=path.stat().st_size<=25*1024*1024:raise ValueError('Arquivo fora do limite permitido.')
    meta={**clip,'jobId':job['id'],'claim':job['claim']}
    api.action({'action':'progress','id':job['id'],'claim':job['claim'],'message':f'Enviando vídeo Full HD {i+1} de {len(clips)} para o painel.','progress':i/max(1,len(clips))*100})
-   stored=api.request('/api/generator/file',path.read_bytes(),{'Content-Type':'video/mp4','X-Jamal-File':urllib.parse.quote(json.dumps(meta))},retries=6,timeout=90)
+   def upload_progress(sent,total):
+    temp=folder/'progress.tmp'
+    temp.write_text(json.dumps({'message':f'Enviando vídeo Full HD {i+1} de {len(clips)}: {sent/total*100:.1f}% confirmado no painel.','progress':(i+sent/total)/max(1,len(clips))*100},ensure_ascii=False),encoding='utf-8')
+    temp.replace(folder/'progress.json')
+   stored=api.upload(path,meta,upload_progress)
    if stored.get('id')!=clip['id']:
     raise RuntimeError('O painel não confirmou o armazenamento do MP4.')
   if cancelled.is_set():raise RuntimeError('Tarefa interrompida.')
@@ -214,4 +239,5 @@ if __name__=='__main__':
  try:main()
  except KeyboardInterrupt:pass
  except Exception as error:print(str(error));sys.exit(1)
+
 
