@@ -75,16 +75,44 @@ export async function GET(request:Request){const user=await getChatGPTUser();if(
   const object=await env.BUCKET.get(row.r2_key,{range:{offset:start,length:end-start+1}});if(!object)return json({error:'Arquivo indisponível.'},404);
   return new Response(request.method==='HEAD'?null:object.body,{status:partial?206:200,headers:{...headers,'Content-Length':String(end-start+1),'Content-Disposition':`${url.searchParams.get('download')==='1'?'attachment':'inline'}; filename="Jamal_${id.data}.mp4"`,...(partial?{'Content-Range':`bytes ${start}-${end}/${row.size}`}:{})}});
  }
- let payload:ArrayBuffer|undefined;
+ let payload:ReadableStream<Uint8Array>|undefined;
  if(request.method!=='HEAD'){
   const first=Math.floor(start/CHUNK),last=Math.floor(end/CHUNK);
-  const result=await db().prepare('SELECT chunk_index,data FROM generator_clip_chunks WHERE clip_id=? AND owner=? AND chunk_index BETWEEN ? AND ? ORDER BY chunk_index').bind(id.data,user.userId,first,last).all<{chunk_index:number;data:ArrayBuffer|Uint8Array}>();
-  const selectedBytes=new Uint8Array(end-start+1);let copied=0;
-  for(const item of result.results||[]){const chunk=item.data instanceof ArrayBuffer?new Uint8Array(item.data):new Uint8Array(item.data);const origin=item.chunk_index*CHUNK,from=Math.max(start,origin),to=Math.min(end+1,origin+chunk.byteLength);if(to>from){selectedBytes.set(chunk.subarray(from-origin,to-origin),from-start);copied+=to-from}}
-  if(copied!==selectedBytes.byteLength)return json({error:'Arquivo incompleto na base.'},503);payload=selectedBytes.buffer;
+  // Only read tiny length metadata in bulk. Fetching all BLOBs with .all()
+  // serializes the entire MP4 inside D1/Workers before playback can begin.
+  const result=await db().prepare('SELECT chunk_index,length(data) AS size FROM generator_clip_chunks WHERE clip_id=? AND owner=? AND chunk_index BETWEEN ? AND ? ORDER BY chunk_index').bind(id.data,user.userId,first,last).all<{chunk_index:number;size:number}>();
+  const parts=result.results||[];
+  if(parts.length!==last-first+1||parts.some((part,i)=>part.chunk_index!==first+i||part.size!==Math.min(CHUNK,row.size-part.chunk_index*CHUNK)))return json({error:'Arquivo incompleto na base.'},503);
+  let next=first,cancelled=false;
+  const readPart=async(index:number)=>{
+   const origin=index*CHUNK,from=Math.max(start,origin),to=Math.min(end+1,origin+CHUNK),length=to-from;
+   // SQLite substr(BLOB) uses a 1-based offset. A small Range request only
+   // retrieves its requested bytes, not a whole megabyte of unrelated data.
+   const part=await db().prepare('SELECT substr(data,?,?) AS data FROM generator_clip_chunks WHERE clip_id=? AND owner=? AND chunk_index=?').bind(from-origin+1,length,id.data,user.userId,index).first<{data:ArrayBuffer|Uint8Array|number[]}>();
+   if(!part||part.data==null)throw Error('Bloco do vídeo indisponível.');
+   const bytes=part.data instanceof Uint8Array?part.data:part.data instanceof ArrayBuffer?new Uint8Array(part.data):Uint8Array.from(part.data);
+   if(bytes.byteLength!==length)throw Error('Bloco do vídeo incompleto.');
+   return bytes;
+  };
+  // Validate/read the first block before sending successful response headers.
+  let initial:Uint8Array|undefined=await readPart(next++);
+  payload=new ReadableStream<Uint8Array>({
+   async pull(controller){
+    try{
+     const bytes=initial;initial=undefined;
+     if(bytes){controller.enqueue(bytes);if(next>last)controller.close();return;}
+     if(cancelled)return;
+     if(next>last){controller.close();return;}
+     const chunk=await readPart(next++);
+     if(cancelled)return;
+     controller.enqueue(chunk);if(next>last)controller.close();
+    }catch(error){console.error('generator clip stream failed',id.data,error instanceof Error?error.message:String(error));if(!cancelled)controller.error(error);}
+   },
+   cancel(){cancelled=true;initial=undefined;}
+  },{highWaterMark:0});
  }
  return new Response(payload||null,{status:partial?206:200,headers:{...headers,'Content-Length':String(end-start+1),'Content-Disposition':`${url.searchParams.get('download')==='1'?'attachment':'inline'}; filename="Jamal_${id.data}.mp4"`,...(partial?{'Content-Range':`bytes ${start}-${end}/${row.size}`}:{})}});
- }catch{return json({error:'Não foi possível abrir o vídeo.'},503)}}
+ }catch(error){const errorId=crypto.randomUUID();console.error('generator clip read failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Não foi possível abrir o vídeo.',errorId},503)}}
 export async function DELETE(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{
  const url=new URL(request.url),id=uuid.safeParse(url.searchParams.get('id'));if(!id.success)return json({error:'Arquivo inválido.'},400);
  const row=await db().prepare('SELECT r2_key FROM generator_clips WHERE id=? AND owner=?').bind(id.data,user.userId).first<{r2_key:string}>();if(!row)return json({error:'Arquivo não encontrado.'},404);
@@ -93,3 +121,4 @@ export async function DELETE(request:Request){const user=await getChatGPTUser();
  return json({ok:true});
  }catch{return json({error:'Não foi possível excluir o vídeo.'},503)}}
 export const HEAD=GET;
+
