@@ -211,7 +211,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
         'win':[.18,.06,.86,.42],
         'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])
     }
-    stamp={'v':'12-knock-notices-counter-uncertainty','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'12.1-counter-recovery-no-expiry','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -262,9 +262,11 @@ def scan(j,src,duration,db,flux,folder,cfg):
             return
 
         # A counter jump is uncertainty, not proof of death. Recover only the
-        # previous baseline after three matching readings in a short window.
+        # previous baseline after three matching readings, even after a long OCR gap.
+        # An expired recovery window must not become a permanent lock. Explicit
+        # death/spectator evidence is handled first and never uses this path.
         if match_state=='COUNTER_UNCERTAIN':
-            if value==base and sec-spectating_since<=12.0:
+            if value==base:
                 streak+=1
                 if streak<3:return
                 match_state='ALIVE';candidate=base;candidate_sec=sec;streak=0
