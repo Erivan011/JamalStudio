@@ -265,7 +265,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v6-bounded-hd-1080p'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v7-movement-review-1080p'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -276,6 +276,7 @@ try:
  if not reused:
   import jamal_v6 as engine
   import detector_local
+  import motion_highlights
   engine.tools_ok(True)
   opts=job.get('options') or {}
   cfg=engine.read_config()
@@ -307,6 +308,12 @@ try:
 
   events,_=engine.scan_events(src,duration,db,flux,folder,cfg)
   approved,review,extra=engine.build_clips(events,duration,cfg)
+  status('Procurando sequências de movimentação em partida ativa; sem contar como abate.')
+  try:
+   movement=motion_highlights.scan(engine,src,duration,folder,cfg,excluded=approved+review+extra)
+  except Exception as error:
+   engine.say(f'Movimentação indisponível nesta análise ({type(error).__name__}); mantendo os abates confirmados.','AVISO')
+   movement=[]
 
   min_combat=float(cfg.get('limite_combate_para_kill_unica',32.0))
   valid_pool=[
@@ -324,6 +331,11 @@ try:
    key=lambda row:(row.get('tipo')=='VITORIA',int(row.get('kills',0))>=2,int(row.get('kills',0)),float(row.get('combate',0))),
    reverse=True
   )
+  # Reserve up to a third of the requested slots (at most three) for visual
+  # movement candidates. These retain kills=0 and an explicit review label.
+  slots=int(opts.get('maxClips',12))
+  if slots<3:movement=movement[:max(0,slots-len(ranked))]
+  ranked=ranked[:max(0,slots-len(movement))]+movement+ranked[max(0,slots-len(movement)):]
   candidates=[]
   for row in ranked:
    instant=float(row.get('instante',row.get('inicio',0)))
@@ -339,12 +351,12 @@ try:
    event_end=float(row.get('fim',instant))
    raw_pre=max(match_floor,min(event_start,instant-float(opts.get('preRoll',25))))
    # Garante que o início do corte nunca invada o lobby/ônibus (match_floor) e comece na ação
-   smart_start=(
+   smart_start=(float(row['inicio']) if row.get('tipo')=='MOVIMENTACAO' else
     detector_local.smart_combat_start(instant,raw_pre,db,flux,match_floor=match_floor)
     if row.get('tipo')!='VITORIA'
     else max(match_floor,instant-min(32.0,float(opts.get('preRoll',25))))
    )
-   end=min(duration,max(event_end,instant+float(opts.get('postRoll',10))))
+   end=min(duration,event_end if row.get('tipo')=='MOVIMENTACAO' else max(event_end,instant+float(opts.get('postRoll',10))))
    if end-smart_start>=6.0:
     kills_label=f" ({row.get('kills',1)} kills)" if int(row.get('kills',0))>=2 else ''
     planned_cuts.append({
@@ -407,5 +419,6 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes Full HD ({target_quality}p) validados e exportados.',100)
 except Exception as error:
  status(f'Falha no motor na nuvem: {type(error).__name__}: {str(error)[-280:]}');raise
+
 
 

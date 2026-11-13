@@ -215,7 +215,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
             try:r=json.loads(line);cache[r['i']]=r
             except (ValueError,KeyError):pass
 
-    events=[];pending=[];confirmed=[];last_log=0
+    events=[];pending=[];confirmed=[];last_log=0;state_samples=[]
     # Máquina de estados da partida:
     # 'PRE_MATCH' (Lobby/Ilha/Ônibus) -> 'ALIVE' (Jogando vivo) -> 'DEAD_SPECTATING' (Morto/Telando alguém)
     match_state='PRE_MATCH'
@@ -225,7 +225,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
     base=None;candidate=None;candidate_sec=None;streak=0;last_count_sec=-1
     zero_streak=0;missing_since=-1;last_kill_confirmed_sec=-999
 
-    def consume(row):
+    def consume_event(row):
         nonlocal match_state,match_start_sec,spectating_since,pre_match_until
         nonlocal pending,base,candidate,candidate_sec,streak,last_count_sec,zero_streak,missing_since,last_kill_confirmed_sec
         sec=row['sec']
@@ -363,11 +363,22 @@ def scan(j,src,duration,db,flux,folder,cfg):
                 pending.append(found)
             pending[:]=[e for e in pending if sec-e['sec']<=3.1]
 
+    def consume(row):
+        consume_event(row)
+        state_samples.append({'sec':row['sec'],'floor':match_start_sec,
+            'alive':bool(match_state=='ALIVE' and not row.get('blocked',False)
+                         and last_count_sec>=0 and 0<=row['sec']-last_count_sec<=interval*2.5)})
+
+    def save_timeline():
+        (folder/'gameplay_timeline.json').write_text(json.dumps({
+            'signature':signature,'samples':sorted(state_samples,key=lambda x:x['sec'])}),encoding='utf-8')
+
     if donefile.exists():
         complete=json.loads(donefile.read_text())
         if complete.get('stamp')==stamp:
             j.say('Analise local completa em cache: pulando video e OCR.')
             for row in sorted(cache.values(),key=lambda r:r["sec"]):consume(row)
+            save_timeline()
             return sorted(events,key=lambda e:e.sec),[]
     reader=None;started=time.monotonic();blocked_samples=0;new_samples=0
     cap=None
@@ -454,9 +465,11 @@ def scan(j,src,duration,db,flux,folder,cfg):
                     counter_status=str(base) if base is not None else 'ilegivel'
                     j.say(f'Local {100*sec/max(1,limit):.1f}% | {j.seconds(sec)}/{j.seconds(limit)} | {len(events)} eventos reais | estado {match_state} | contador {counter_status} | decorrido {j.seconds(elapsed)}')
                     last_log=time.monotonic()
+        save_timeline()
         donefile.write_text(json.dumps({'stamp':stamp,'elapsed':time.monotonic()-started,'new_samples':new_samples,'blocked_samples':blocked_samples}),encoding='utf-8')
     finally:
         if cap is not None:cap.release()
         reader=None
         gc.collect()
     return sorted(events,key=lambda e:e.sec),[]
+
