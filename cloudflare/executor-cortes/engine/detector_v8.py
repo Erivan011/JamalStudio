@@ -24,6 +24,9 @@ def classify(raw, normalize):
     # Aviso de quem realizou a eliminacao; nao aceita ELIMINATION generico/XP.
     for line in raw.splitlines():
         line = normalize(line)
+        # Central knock notice, not generic kill-feed or XP/shield damage.
+        if re.fullmatch(r'(?:ATORDOAMENTO|KNOCKED DOWN)[!\s]*',line):
+            return 'DERRUBADA', 'knock'
         m = re.match(r'^(?:ELIMINADO|ELIMINOU|ELIMINATED)\s+(.{2,60})$',line)
         if m and not re.search(r'\b(?:POR|BY|XP|EXP|VOCE|YOU)\b',m[1]):
             return 'ELIMINACAO', m[1]
@@ -158,11 +161,12 @@ def clips(j,events,duration,cfg):
     for group in groups:
         win=any(e.kind=='VITORIA' for e in group)
         kills=sum(e.kind=='ELIMINACAO' for e in group)
+        downs=sum(e.kind=='DERRUBADA' for e in group)
         first,last=group[0].sec,group[-1].sec
         start=max(0,first-(25 if win else 14));end=min(duration,last+(8 if win else 5))
         if end-start<6:continue
-        out.append({'tipo':'VITORIA' if win else 'MULTIKILL' if kills>=2 else 'ELIMINACAO',
-                    'inicio':round(start,2),'fim':round(end,2),'instante':last,'kills':kills,
+        out.append({'tipo':'VITORIA' if win else 'MULTIKILL' if kills>=2 else 'ELIMINACAO' if kills else 'DERRUBADA',
+                    'inicio':round(start,2),'fim':round(end,2),'instante':last,'kills':kills,'derrubadas':downs,
                     'combate':max(e.combat for e in group),'ocr':' | '.join(e.ocr for e in group),
                     'evidencias':[e.evidence for e in group],
                     'motivo':'Aviso central reconhecido em dois quadros; confira a jogada no MP4'})
@@ -189,3 +193,4 @@ def parse_ranges(text):
         if b<=a or b-a>180:raise ValueError('Corte deve durar entre 0 e 180 segundos')
         result.append((a,b))
     return result
+

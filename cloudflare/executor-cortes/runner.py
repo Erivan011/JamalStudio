@@ -265,7 +265,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v8-confirmed-context-1080p'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v9-knocks-uncertain-counter-1080p'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -294,7 +294,7 @@ try:
 
   src=download_analysis_proxy(engine,job['url'],folder)
   duration,*_=engine.probe(src)
-  status('Analisando HUD com filtro Anti-Lobby e Anti-Modo Espectador (V11).')
+  status('Analisando HUD com filtro Anti-Lobby e Anti-Modo Espectador (V12).')
   original_say=engine.say
   def report(message,level='INFO'):
    original_say(message,level)
@@ -319,6 +319,7 @@ try:
   valid_pool=[
    row for row in approved+review+extra
    if row.get('tipo')=='VITORIA'
+   or str(row.get('motivo','')).startswith('Derrubada confirmada em partida ativa')
    or int(row.get('kills',0))>=2
    or str(row.get('motivo','')).startswith('Abate confirmado em partida ativa')
    or float(row.get('combate',0))>=min_combat

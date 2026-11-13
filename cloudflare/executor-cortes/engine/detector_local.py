@@ -1,7 +1,7 @@
-"""Motor local gratuito otimizado para nuvem (Hostless 1024 MB RAM) — V11 State Machine Anti-Espectador & Anti-Lobby.
-Resolve definitivamente as duas maiores fontes de cortes sem sentido no Fortnite:
+"""Motor local gratuito para nuvem — V12: eventos distintos e contador incerto.
+Filtros conservadores de partida, morte e modo espectador:
 1. Máquina de Estados da Partida (PRE_MATCH -> ALIVE -> DEAD_SPECTATING):
-   - Quando você morre ("VOCÊ FOI ELIMINADO", "ELIMINADO POR", "COLOCAÇÃO") ou entra em modo espectador ("ASSISTINDO", "MODO ESPECTADOR", "VOLTAR AO LOBBY", "PRÓXIMO JOGADOR", "SAIR DA PARTIDA") ou quando o contador de kills dá um salto brusco para a contagem do inimigo que te matou, o motor trava no estado DEAD_SPECTATING.
+   - Avisos explícitos de morte ou espectador ativam DEAD_SPECTATING. Saltos do contador ativam COUNTER_UNCERTAIN e não comprovam morte nem abates.
    - Enquanto estiver em DEAD_SPECTATING, NENHUMA kill ou vitória da pessoa que você está telando é aceita. A trava só é liberada quando uma NOVA partida começa (contador volta para 0 após passar pelo lobby/ônibus).
 2. Corte de Pré-Partida (Lobby / Ilha de Aquecimento / Ônibus de Batalha):
    - Detecta textos de Lobby, Ilha de Espera ("AGUARDANDO JOGADORES", "ÔNIBUS DE BATALHA", "PARTIDA COMEÇA EM", "JOGAR", "PRONTO") e registra o segundo exato em que a partida realmente começou (match_start_sec).
@@ -117,10 +117,14 @@ class Reader:
 
 
 def smart_combat_start(instant, default_start, db, flux, match_floor=0.0):
-    """Encontra o segundo exato onde o confronto começou e NUNCA volta para antes do início da partida (match_floor)."""
+    """Preserve requested context unless audio provides an earlier action cue."""
     safe_floor=max(0.0,float(match_floor))
     base_start=max(safe_floor,float(default_start))
     if db is None or len(db)<20:
+        return round(base_start,2)
+    # The cloud runner intentionally supplies zero arrays (audio disabled).
+    # That is no evidence to shorten the user's requested pre-roll to 14 s.
+    if not np.any(db):
         return round(base_start,2)
     lo=max(int(round(safe_floor)),int(round(base_start)))
     hi=max(lo+1,min(len(db)-1,int(round(instant))-2))
@@ -140,7 +144,7 @@ def clips(j,events,duration,cfg):
     filtered_events=[]
     sorted_ev=sorted(events,key=lambda e:e.sec)
     for ev in sorted_ev:
-        if ev.kind=='VITORIA':
+        if ev.kind in ('VITORIA','DERRUBADA'):
             filtered_events.append(ev)
             continue
         has_neighbor=any(
@@ -177,6 +181,8 @@ def clips(j,events,duration,cfg):
         row['motivo']=(
             'Vitória Royale confirmada (jogador vivo)'
             if row['tipo']=='VITORIA'
+            else f"Derrubada confirmada em partida ativa ({row.get('derrubadas',1)}); eliminações: {row['kills']}"
+            if row['tipo']=='DERRUBADA'
             else f"Multikill ({row['kills']} abates rápidos em partida ativa)"
             if row['kills']>=2
             else f"Abate confirmado em partida ativa ({row['combate']:.0f}/100)"
@@ -205,7 +211,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
         'win':[.18,.06,.86,.42],
         'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])
     }
-    stamp={'v':'11.1-aligned-skull-independent-hud','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'12-knock-notices-counter-uncertainty','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -251,9 +257,26 @@ def scan(j,src,duration,db,flux,folder,cfg):
             match_state='DEAD_SPECTATING'
             spectating_since=sec
             pending=[];candidate=None;streak=0;zero_streak=0
-            # Remove qualquer evento pendente dos últimos 3s que possa ter sido o tiro que matou o próprio jogador
-            events[:]=[e for e in events if sec-e.sec>3.5]
+            # Pending notices are cleared above. Already confirmed own results
+            # remain valid even if the player dies immediately afterwards.
             return
+
+        # A counter jump is uncertainty, not proof of death. Recover only the
+        # previous baseline after three matching readings in a short window.
+        if match_state=='COUNTER_UNCERTAIN':
+            if value==base and sec-spectating_since<=12.0:
+                streak+=1
+                if streak<3:return
+                match_state='ALIVE';candidate=base;candidate_sec=sec;streak=0
+                j.say(f'[CONTADOR RECUPERADO] {j.seconds(sec)} — Base anterior confirmada; salto ignorado.')
+            elif value==0 and sec-spectating_since>=15.0:
+                zero_streak+=1
+                if zero_streak<max(8,int(round(12.0/interval))):return
+                match_state='ALIVE';match_start_sec=sec;base=0;candidate=0
+                streak=0;zero_streak=0;missing_since=-1
+            else:
+                streak=0;zero_streak=0
+                return
 
         # 3. Se estava MORTO / TELANDO (DEAD_SPECTATING), NUNCA aceita kills de quem está sendo telado!
         # Só sai do estado DEAD_SPECTATING quando uma NOVA partida começa:
@@ -336,10 +359,8 @@ def scan(j,src,duration,db,flux,folder,cfg):
                             last_kill_confirmed_sec=candidate_sec
                             base=value
                         elif delta>2:
-                            # Quando você morre e a câmera muda para quem te matou (que já tem +3 kills),
-                            # o contador salta de repente -> entra em DEAD_SPECTATING!
-                            j.say(f'[TROCA DE CÂMERA / ESPECTADOR DETECTADO POR SALTO {base} -> {value}] {j.seconds(candidate_sec)}')
-                            match_state='DEAD_SPECTATING'
+                            j.say(f'[CONTADOR INCERTO {base} -> {value}] {j.seconds(candidate_sec)} — Aguardando confirmação; sem contar abates.')
+                            match_state='COUNTER_UNCERTAIN'
                             spectating_since=candidate_sec
                             pending=[];candidate=None;streak=0
                             return
@@ -419,8 +440,8 @@ def scan(j,src,duration,db,flux,folder,cfg):
                 blocked_samples+=1
                 return {'i':i,'sec':sec,'found':[],'blocked':True,'pre_match':True,'spectating':False,'status':'PRE_MATCH_CONFIRMED'}
             kill_ev=classify(kill_text,j.normalize)
-            if kill_ev and kill_ev[0]=='ELIMINACAO':
-                found.append({'kind':'ELIMINACAO','key':kill_ev[1],'raw':kill_text,'confidence':0.9})
+            if kill_ev and kill_ev[0] in ('ELIMINACAO','DERRUBADA'):
+                found.append({'kind':kill_ev[0],'key':kill_ev[1],'raw':kill_text,'confidence':0.9})
 
         if verify or i%max(1,round(3/interval))==0:
             readings=reader.read(frame,rois['win'],cache_key='win')
@@ -472,4 +493,5 @@ def scan(j,src,duration,db,flux,folder,cfg):
         reader=None
         gc.collect()
     return sorted(events,key=lambda e:e.sec),[]
+
 
