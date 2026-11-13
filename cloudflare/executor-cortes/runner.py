@@ -16,6 +16,87 @@ def status(message,progress=None):
  temp.write_text(json.dumps({'message':message,'progress':progress},ensure_ascii=False),encoding='utf-8')
  temp.replace(folder/'progress.json')
 
+def stop_child(process):
+ if process.poll() is None:
+  process.terminate()
+  try:process.wait(timeout=5)
+  except subprocess.TimeoutExpired:process.kill();process.wait()
+
+def run_media_stage(command,log_path,label,duration,pct=None,stall_seconds=180,total_seconds=900):
+ """Watch actual media timestamps, including when FFmpeg is alive but stuck."""
+ import queue,threading,time
+ messages=queue.Queue();started=time.monotonic();advanced=started;last_sec=0.0;reported=started
+ print(f'[VIDEO] {label}: iniciando (prazo {total_seconds:g}s).',flush=True)
+ with log_path.open('w',encoding='utf-8') as error_log:
+  process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=error_log,text=True,bufsize=1)
+  def relay():
+   try:
+    for line in process.stdout:messages.put(line.strip())
+   finally:
+    process.stdout.close();messages.put(None)
+  reader=threading.Thread(target=relay,daemon=True);reader.start()
+  try:
+   while True:
+    now=time.monotonic()
+    if now-started>total_seconds:raise RuntimeError(f'{label}: prazo de {total_seconds:g}s excedido; nenhum arquivo parcial será enviado.')
+    if now-advanced>stall_seconds:raise RuntimeError(f'{label}: sem avanço de vídeo por {stall_seconds:g}s; nenhum arquivo parcial será enviado.')
+    try:line=messages.get(timeout=1)
+    except queue.Empty:continue
+    if line is None:break
+    key,_,value=line.partition('=')
+    if key=='out_time_us':
+     try:sec=max(0,float(value)/1_000_000)
+     except ValueError:continue
+     if sec>last_sec:last_sec=sec;advanced=now
+     if now-reported>=10:
+      message=f'{label}: {min(100,100*sec/max(1,duration)):.1f}% | {sec:.1f}/{duration:.1f}s de vídeo.'
+      status(message,pct);print('[VIDEO] '+message,flush=True);reported=now
+   code=process.wait(timeout=10)
+   if code:
+    error_log.flush()
+    with log_path.open('rb') as details:
+     details.seek(max(0,log_path.stat().st_size-2000));tail=details.read().decode('utf-8','replace')
+    print(f'[VIDEO] {label}: FFmpeg código {code}. {tail}',flush=True)
+    raise RuntimeError(f'{label}: FFmpeg falhou (código {code}); detalhes nos logs do executor.')
+   print(f'[VIDEO] {label}: processamento concluído.',flush=True)
+  finally:
+   stop_child(process);reader.join(timeout=2)
+
+def download_hd_section(engine,url,work_folder,start,end,quality,tag,pct=None):
+ """Seek the HLS before decoding; one decoder/encoder thread, bounded wait."""
+ duration=end-start
+ if duration<=0:raise ValueError('Intervalo de vídeo inválido.')
+ target=work_folder/f'fonte_{tag}.mp4';partial=work_folder/f'fonte_{tag}.partial.mp4'
+ partial.unlink(missing_ok=True)
+ command=[sys.executable,'-m','yt_dlp','--no-playlist','--no-warnings','--skip-download',
+          '--socket-timeout','20','--retries','2','--extractor-retries','2',
+          '-f',f'best[height<={quality}]/best','--dump-single-json',url]
+ print(f'[VIDEO] Obtendo fonte do trecho {tag} ({start:.1f}–{end:.1f}s).',flush=True)
+ try:
+  metadata=subprocess.run(command,capture_output=True,text=True,timeout=90,check=False)
+ except subprocess.TimeoutExpired:
+  raise RuntimeError('A fonte Kick não respondeu em 90s ao preparar o trecho.') from None
+ if metadata.returncode:raise RuntimeError(f'Não foi possível obter a fonte Kick (yt-dlp código {metadata.returncode}).')
+ info=json.loads(metadata.stdout);source=info.get('url','')
+ if not source.startswith(('https://','http://')):raise RuntimeError('Fonte do trecho inválida.')
+ headers=''.join(f'{k}: {v}\r\n' for k,v in (info.get('http_headers') or {}).items()
+                 if '\r' not in str(k)+str(v) and '\n' not in str(k)+str(v))
+ command=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
+          '-threads','1','-filter_threads','1','-rw_timeout','30000000']
+ if headers:command+=['-headers',headers]
+ command+=['-ss',str(start),'-i',source,'-t',str(duration),'-map','0:v:0','-map','0:a:0?',
+           '-c:v','libx264','-threads','1','-preset','ultrafast','-crf','18',
+           '-c:a','aac','-b:a','128k','-progress','pipe:1','-stats_period','5',
+           '-movflags','+faststart',str(partial)]
+ try:
+  run_media_stage(command,work_folder/f'{tag}.download.log','Baixando trecho original',duration,pct,
+                  total_seconds=max(300,min(1200,duration*15)))
+  actual=engine.probe(partial)[0]
+  if abs(actual-duration)>2:raise RuntimeError(f'Trecho incompleto: esperado {duration:.1f}s, recebido {actual:.1f}s.')
+  partial.replace(target)
+  return target
+ finally:partial.unlink(missing_ok=True)
+
 def download_analysis_proxy(engine,url,work_folder,max_mb=320,stall_seconds=180):
  """Stream the VOD into a bounded OCR proxy; never stage the full HLS download."""
  import yt_dlp,queue,threading,time
@@ -140,13 +221,13 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
    inputs=['-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(banner_len+0.6),'-i',str(engine.BANNER),'-f','lavfi','-t',str(total_len),'-i','anullsrc=r=48000:cl=stereo']
   cmd=[
    'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
-   '-threads','2','-filter_threads','1','-filter_complex_threads','1',
+   '-threads','1','-filter_threads','1','-filter_complex_threads','1',
    *inputs,
    '-filter_complex',game_v+audio_filter,
    '-map','[v]','-map','[a]','-t',f'{total_len:.3f}',
    '-c:v','libx264','-preset','veryfast','-crf','21',
    '-maxrate',f'{video_max_kbps}k','-bufsize',f'{bufsize_kbps}k',
-   '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=2',
+   '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=1',
    '-pix_fmt','yuv420p','-r',str(fps),
    '-c:a','aac','-b:a','128k','-movflags','+faststart',str(out_path)
   ]
@@ -154,30 +235,37 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   vf=f'scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p'
   cmd=[
    'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
-   '-threads','2','-filter_threads','1',
+   '-threads','1','-filter_threads','1',
    '-i',str(raw_src),
    '-vf',vf,'-map','0:v:0','-map','0:a:0?',
    '-c:v','libx264','-preset','veryfast','-crf','21',
    '-maxrate',f'{video_max_kbps}k','-bufsize',f'{bufsize_kbps}k',
-   '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=2',
+   '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=1',
    '-pix_fmt','yuv420p','-r',str(fps),
    '-c:a','aac','-b:a','128k','-movflags','+faststart',str(out_path)
   ]
- subprocess.run(cmd,check=True)
+ cmd[-1:-1]=['-progress','pipe:1','-stats_period','5']
+ run_media_stage(cmd,out_path.with_suffix('.render.log'),'Renderizando Full HD',total_len,
+                 total_seconds=max(300,min(1800,total_len*20)))
  if out_path.stat().st_size>24.8*1024*1024:
   tight_kbps=max(800,int(video_max_kbps*0.72))
   reencoded=out_path.with_suffix('.reencode.mp4')
-  subprocess.run([
-   'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-threads','2',
+  recompress=[
+   'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-threads','1',
    '-i',str(out_path),'-c:v','libx264','-preset','veryfast',
    '-b:v',f'{tight_kbps}k','-maxrate',f'{tight_kbps}k','-bufsize',f'{tight_kbps*2}k',
-   '-x264-params','rc-lookahead=8:ref=1:threads=2',
+   '-x264-params','rc-lookahead=8:ref=1:threads=1',
    '-c:a','aac','-b:a','96k','-movflags','+faststart',str(reencoded)
-  ],check=True)
-  reencoded.replace(out_path)
+  ]
+  recompress[-1:-1]=['-progress','pipe:1','-stats_period','5']
+  try:
+   run_media_stage(recompress,out_path.with_suffix('.reencode.log'),'Ajustando tamanho Full HD',total_len,
+                   total_seconds=max(300,min(1800,total_len*20)))
+   reencoded.replace(out_path)
+  finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v5-anti-spectator-1080p'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v6-bounded-hd-1080p'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -275,16 +363,35 @@ try:
    start,end,instant=cut['start'],cut['end'],cut['instant']
    file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(cut['index'])))
    target=folder/(file_id+'.mp4')
+   ready=folder/(file_id+'.ready.json')
+   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':2}
+   reusable=False
+   if target.is_file() and ready.is_file():
+    try:
+     saved=json.loads(ready.read_text(encoding='utf-8'))
+     reusable=(saved.get('signature')==signature and saved.get('size')==target.stat().st_size
+               and abs(engine.probe(target)[0]-saved['duration'])<0.5)
+    except (ValueError,KeyError,OSError):pass
    pct=round((pos/max(1,len(planned_cuts)))*100,1)
    status(f"Baixando trecho {pos+1}/{len(planned_cuts)} em {target_quality}p Full HD ({engine.seconds(start)}–{engine.seconds(end)}).",pct)
-   if not target.exists():
-    raw_slice=engine.download_section(job['url'],folder,start,end,target_quality,f'hd_{file_id}')
+   if not reusable:
+    raw_slice=download_hd_section(engine,job['url'],folder,start,end,target_quality,f'hd_{file_id}',pct)
     local_fallback=folder/f'fallback_{file_id}.mp4'
     if raw_slice is None or not raw_slice.is_file():
      raise RuntimeError('Não foi possível baixar o trecho original. O vídeo reduzido do OCR não será enviado como clipe.')
     status(f"Renderizando candidato {pos+1}/{len(planned_cuts)} em {target_quality}p ({fmt_mode}).",pct)
     try:
-     render_cloud_1080p(engine,raw_slice,target,cfg,fmt_mode=fmt_mode,max_mb=23.5)
+     rendering=target.with_suffix('.partial.mp4')
+     try:
+      render_cloud_1080p(engine,raw_slice,rendering,cfg,fmt_mode=fmt_mode,max_mb=23.5)
+      expected=engine.probe(raw_slice)[0]+(float(cfg.get('banner_segundos',3.0)) if fmt_mode=='vertical' and engine.BANNER.is_file() else 0)
+      rendered=engine.probe(rendering)[0]
+      if abs(rendered-expected)>2:raise RuntimeError('Renderização incompleta; arquivo parcial não será enviado.')
+      if rendering.stat().st_size>25*1024*1024:raise RuntimeError('Candidato acima do limite de 25 MB; não será enviado.')
+      rendering.replace(target)
+      ready.write_text(json.dumps({'signature':signature,'size':target.stat().st_size,'duration':rendered}),encoding='utf-8')
+      print(f'[VIDEO] Candidato {pos+1}/{len(planned_cuts)} validado e salvo para retomada.',flush=True)
+     finally:rendering.unlink(missing_ok=True)
     finally:
      if raw_slice and raw_slice.is_file() and raw_slice!=src:
       raw_slice.unlink(missing_ok=True)
@@ -300,4 +407,5 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes Full HD ({target_quality}p) validados e exportados.',100)
 except Exception as error:
  status(f'Falha no motor na nuvem: {type(error).__name__}: {str(error)[-280:]}');raise
+
 
