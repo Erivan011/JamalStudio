@@ -265,7 +265,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v7-movement-review-1080p'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-kill-window-v8-confirmed-context-1080p'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -308,7 +308,7 @@ try:
 
   events,_=engine.scan_events(src,duration,db,flux,folder,cfg)
   approved,review,extra=engine.build_clips(events,duration,cfg)
-  status('Procurando sequências de movimentação em partida ativa; sem contar como abate.')
+  status('Conferindo movimentação ligada a abates ou vitórias confirmados; sem exportar movimento isolado.')
   try:
    movement=motion_highlights.scan(engine,src,duration,folder,cfg,excluded=approved+review+extra)
   except Exception as error:
@@ -331,8 +331,8 @@ try:
    key=lambda row:(row.get('tipo')=='VITORIA',int(row.get('kills',0))>=2,int(row.get('kills',0)),float(row.get('combate',0))),
    reverse=True
   )
-  # Reserve up to a third of the requested slots (at most three) for visual
-  # movement candidates. These retain kills=0 and an explicit review label.
+  # Movement requires a confirmed result in the same match. Optical flow alone
+  # must never fill empty slots with looting or arbitrary camera movement.
   slots=int(opts.get('maxClips',12))
   if slots<3:movement=movement[:max(0,slots-len(ranked))]
   ranked=ranked[:max(0,slots-len(movement))]+movement+ranked[max(0,slots-len(movement)):]

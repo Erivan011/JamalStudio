@@ -8,7 +8,24 @@ from collections import deque
 import cv2
 import numpy as np
 
-VERSION='movement-review-v1'
+VERSION='movement-confirmed-context-v2'
+
+def confirmed_context(excluded):
+    """Only a confirmed result can anchor exportable movement footage.
+
+    Optical flow also scores pickaxe swings, containers and looting highly.
+    It cannot certify either an elimination or a good movement highlight.
+    """
+    return [row for row in excluded
+            if row.get('tipo')=='VITORIA' or
+            (int(row.get('kills',0))>0 and
+             str(row.get('motivo','')).startswith(('Abate confirmado em partida ativa','Multikill (')))]
+
+def leads_to_result(start,end,floor,anchors):
+    return any(float(row.get('match_floor',0))==floor
+               and start<=float(row['instante'])
+               and 0<=float(row['instante'])-end<=12
+               for row in anchors)
 
 def features(previous,current):
     # Ignore webcam, minimap, counters and bottom inventory. Flow runs on a
@@ -52,6 +69,10 @@ def select_windows(windows,max_count,excluded=()):
     return sorted(selected,key=lambda x:x['instante'])
 
 def scan(j,src,duration,folder,cfg,excluded=()):
+    anchors=confirmed_context(excluded)
+    if not anchors:
+        j.say('Movimentação: nenhum abate ou vitória confirmado; movimento isolado não será exportado como destaque.')
+        return []
     max_count=min(3,max(1,int(cfg.get('max_clipes_por_live',12))//3))
     timeline_path=folder/'gameplay_timeline.json'
     if not timeline_path.is_file():
@@ -64,7 +85,8 @@ def scan(j,src,duration,folder,cfg,excluded=()):
         if i<0:return None
         row=rows[i]
         return row if row['alive'] and 0<=sec-row['sec']<=2.0 else None
-    stamp={'version':VERSION,'timeline':timeline['signature'],'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns}
+    stamp={'version':VERSION,'timeline':timeline['signature'],'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,
+           'anchors':[[r['instante'],r.get('match_floor',0)] for r in anchors]}
     cache=folder/'movement_candidates.json'
     if cache.is_file():
         try:
@@ -87,12 +109,12 @@ def scan(j,src,duration,folder,cfg,excluded=()):
                 # Validate the lead-in and follow-through too, so a good
                 # burst cannot carry lobby or spectator footage into a cut.
                 context=np.arange(start,end+.01,.5)
-                if score>=65 and all(state(float(t)) is not None and state(float(t))['floor']==valid['floor'] for t in context):
+                if score>=65 and leads_to_result(start,end,valid['floor'],anchors) and all(state(float(t)) is not None and state(float(t))['floor']==valid['floor'] for t in context):
                     peak=max(samples,key=lambda x:x['speed'])['sec']
                     windows.append({'tipo':'MOVIMENTACAO','inicio':round(start,2),'fim':round(end,2),
                         'instante':peak,'kills':0,'combate':0,'movimento_score':score,
                         'match_floor':valid['floor'],'ocr':'','evidencias':[],
-                        'motivo':f'Candidato de movimentação visual ({score:.0f}/100); revisar a sequência. Não confirma abate.'})
+                        'motivo':f'Movimentação anterior a resultado confirmado ({score:.0f}/100); não confirma abate adicional.'})
         previous=frame.copy();previous_sec=sec
         if time.monotonic()-last_log>=10:
             j.say(f'Movimentação: {100*sec/max(1,duration):.1f}% | {j.seconds(sec)}/{j.seconds(duration)} | {len(windows)} janelas candidatas')
@@ -101,3 +123,4 @@ def scan(j,src,duration,folder,cfg,excluded=()):
     selected=select_windows(windows,max_count,excluded)
     j.say(f'Movimentação: {len(selected)} candidatos para revisão; abates permanecem separados.')
     return selected
+

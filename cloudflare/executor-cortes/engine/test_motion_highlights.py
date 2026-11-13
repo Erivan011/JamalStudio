@@ -19,18 +19,27 @@ assert [x['instante'] for x in selected]==[25]
 assert m.select_windows([win(20,80)],0)==[]
 
 from unittest.mock import patch
+anchor={'tipo':'ELIMINACAO','kills':1,'motivo':'Abate confirmado em partida ativa (0/100)',
+        'inicio':24.,'fim':30.,'instante':24.,'match_floor':0.}
+assert m.confirmed_context([])==[]
+assert m.confirmed_context([{'tipo':'MOVIMENTACAO','kills':0}])==[]
+assert m.confirmed_context([anchor])==[anchor]
+assert m.leads_to_result(10,15,0,[anchor])
+assert not m.leads_to_result(25,30,0,[anchor]) # Loot after the result is not action context.
+assert not m.leads_to_result(1,5,0,[anchor]) # Unrelated earlier movement.
+assert not m.leads_to_result(10,15,100,[anchor]) # Different match.
 with tempfile.TemporaryDirectory() as directory:
  folder=Path(directory);src=folder/'source.mp4';src.write_bytes(b'fixture')
  j_scan=SimpleNamespace(say=lambda *x:None,seconds=str,
      capture_stream_frames=lambda *x:((t/2,still) for t in range(49)))
- for scenario,alive in [('alive',lambda s:True),('spectator',lambda s:False),('death',lambda s:s<8)]:
+ for scenario,alive in [('alive',lambda s:True),('spectator',lambda s:False),('death',lambda s:s<8),('no_event',lambda s:True)]:
   (folder/'gameplay_timeline.json').write_text(json.dumps({'signature':scenario,
       'samples':[{'sec':t/2,'alive':alive(t/2),'floor':0.} for t in range(49)]}))
   index=[0]
   def fake_features(*args):
    index[0]+=1;return burst[index[0]%16]
   with patch.object(m,'features',side_effect=fake_features):
-   candidates=m.scan(j_scan,src,24,folder,{'max_clipes_por_live':12})
+   candidates=m.scan(j_scan,src,24,folder,{'max_clipes_por_live':12},excluded=[] if scenario=='no_event' else [anchor])
   if scenario=='alive':
    assert candidates and all(x['tipo']=='MOVIMENTACAO' and x['kills']==0 for x in candidates)
   else:assert not candidates
@@ -59,4 +68,5 @@ assert not any(r['alive'] for r in timeline[4:]) and not events
 events,timeline=ns['harness']([row(1.5,0,pre_match=True),row(3,0),row(4.5,0)],j)
 assert not any(r['alive'] for r in timeline)
 print('PASS: estático, pan uniforme, giro isolado, corte de cena, sequência dinâmica, duplicação, sobreposição com abates, bloqueio de espectador e lobby.')
+
 
