@@ -13,7 +13,8 @@ export async function POST(request:Request){try{
  if(data.action==='poll'){
   await database.prepare("UPDATE generator_jobs SET status='failed',message='A tarefa foi interrompida cinco vezes. Confira o executor e tente novamente.',updated_at=? WHERE owner=? AND status='running' AND lease_until<? AND attempts>=5").bind(now,device.owner,now).run();
   const claim=crypto.randomUUID();const job=await database.prepare("UPDATE generator_jobs SET status='running',attempts=attempts+1,device_id=?,claim=?,lease_until=?,message='Executor na nuvem iniciou a tarefa.',updated_at=? WHERE id=(SELECT id FROM generator_jobs WHERE owner=? AND attempts<5 AND (status='queued' OR (status='running' AND lease_until<?)) ORDER BY created_at LIMIT 1) RETURNING id,url,options").bind(device.id,claim,now+300000,now,device.owner,now).first<{id:string;url:string;options:string}>();
-  return json({job:job?{...job,options:JSON.parse(job.options),claim}:null});
+  const storage=job?await database.prepare('SELECT COALESCE(SUM(size),0) AS used FROM generator_clips WHERE owner=?').bind(device.owner).first<{used:number}>():null;
+  return json({job:job?{...job,options:JSON.parse(job.options),claim,remainingMediaBytes:Math.max(0,300*1024*1024-(storage?.used||0))}:null});
  }
  if(data.action==='progress'){
   if(!await claimed(device,data.id,data.claim))return json({error:'Tarefa cancelada, expirada ou assumida por outra sessão.'},409);
@@ -31,3 +32,4 @@ export async function POST(request:Request){try{
  if(prior?.status===finalStatus)return json({ok:true,alreadyFinished:true});
  return json({error:'Tarefa cancelada, expirada ou assumida por outra sessão.'},409);
  }catch{return json({error:'Falha temporária no processamento da fila.'},503)}}
+

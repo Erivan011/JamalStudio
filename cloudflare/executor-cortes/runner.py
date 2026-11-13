@@ -247,7 +247,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
  cmd[-1:-1]=['-progress','pipe:1','-stats_period','5']
  run_media_stage(cmd,out_path.with_suffix('.render.log'),'Renderizando Full HD',total_len,
                  total_seconds=max(300,min(1800,total_len*20)))
- if out_path.stat().st_size>24.8*1024*1024:
+ if out_path.stat().st_size>min(24.8,max_mb*1.01)*1024*1024:
   tight_kbps=max(800,int(video_max_kbps*0.72))
   reencoded=out_path.with_suffix('.reencode.mp4')
   recompress=[
@@ -265,7 +265,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v9-knocks-uncertain-counter-1080p'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v10-independent-hd-proof'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -277,10 +277,16 @@ try:
   import jamal_v6 as engine
   import detector_local
   import motion_highlights
+  import hd_validation
   engine.tools_ok(True)
   opts=job.get('options') or {}
   cfg=engine.read_config()
   cfg['max_clipes_por_live']=int(opts.get('maxClips',12))
+  # Preserve the clips already in the panel. Share the remaining free
+  # storage across this job's requested slots while keeping 1080p output.
+  remaining_mb=float(job.get('remainingMediaBytes',300*1024*1024))/1024/1024
+  render_budget_mb=min(23.5,max(1.0,(remaining_mb-1)/max(1,cfg['max_clipes_por_live'])*.95))
+  if render_budget_mb<5.0:raise RuntimeError('Espaço insuficiente para manter os clipes anteriores e novos em Full HD. Libere espaço antes de analisar outra live.')
   cfg['qualidade_analise']=480
   # O contador de eliminações permanece no HUD; 1,5 s entre amostras mantém
   # três confirmações sem obrigar o OCR a varrer a VOD em 960 px.
@@ -342,7 +348,9 @@ try:
    instant=float(row.get('instante',row.get('inicio',0)))
    if not any(abs(instant-float(other.get('instante',other.get('inicio',0))))<18.0 for other in candidates):
     candidates.append(row)
-   if len(candidates)>=int(opts.get('maxClips',12)):break
+   # Rejected proxy candidates must not consume a slot that could contain
+   # a later genuine result. The HD pass stops after maxClips approvals.
+   if len(candidates)>=min(60,int(opts.get('maxClips',12))*3):break
 
   planned_cuts=[]
   for index,row in enumerate(candidates):
@@ -365,6 +373,7 @@ try:
      'start':smart_start,
      'end':end,
      'instant':instant,
+     'kind':row.get('tipo','ELIMINACAO'),
      'title':f"{row.get('tipo','Momento')}{kills_label} — {engine.seconds(instant)}"
     })
 
@@ -373,16 +382,17 @@ try:
 
   assets=[]
   for pos,cut in enumerate(planned_cuts):
+   if len(assets)>=int(opts.get('maxClips',12)):break
    start,end,instant=cut['start'],cut['end'],cut['instant']
    file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(cut['index'])))
    target=folder/(file_id+'.mp4')
    ready=folder/(file_id+'.ready.json')
-   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':2}
+   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':3,'maxMb':render_budget_mb}
    reusable=False
    if target.is_file() and ready.is_file():
     try:
      saved=json.loads(ready.read_text(encoding='utf-8'))
-     reusable=(saved.get('signature')==signature and saved.get('size')==target.stat().st_size
+     reusable=(saved.get('hdVerified') is True and saved.get('signature')==signature and saved.get('size')==target.stat().st_size
                and abs(engine.probe(target)[0]-saved['duration'])<0.5)
     except (ValueError,KeyError,OSError):pass
    pct=round((pos/max(1,len(planned_cuts)))*100,1)
@@ -392,17 +402,26 @@ try:
     local_fallback=folder/f'fallback_{file_id}.mp4'
     if raw_slice is None or not raw_slice.is_file():
      raise RuntimeError('Não foi possível baixar o trecho original. O vídeo reduzido do OCR não será enviado como clipe.')
+    status(f'Validando resultado no trecho original HD {pos+1}/{len(planned_cuts)}.',pct)
+    proof=hd_validation.verify(raw_slice,instant-start,cut['kind'],engine.normalize)
+    gc.collect()
+    (folder/(file_id+'.proof.json')).write_text(json.dumps(proof,ensure_ascii=False),encoding='utf-8')
+    if not proof['ok']:
+     print(f"[HD REJEITADO] {engine.seconds(instant)} | {proof['reason']}",flush=True)
+     raw_slice.unlink(missing_ok=True)
+     continue
+    print(f"[HD CONFIRMADO] {engine.seconds(instant)} | {proof['reason']}",flush=True)
     status(f"Renderizando candidato {pos+1}/{len(planned_cuts)} em {target_quality}p ({fmt_mode}).",pct)
     try:
      rendering=target.with_suffix('.partial.mp4')
      try:
-      render_cloud_1080p(engine,raw_slice,rendering,cfg,fmt_mode=fmt_mode,max_mb=23.5)
+      render_cloud_1080p(engine,raw_slice,rendering,cfg,fmt_mode=fmt_mode,max_mb=render_budget_mb)
       expected=engine.probe(raw_slice)[0]+(float(cfg.get('banner_segundos',3.0)) if fmt_mode=='vertical' and engine.BANNER.is_file() else 0)
       rendered=engine.probe(rendering)[0]
       if abs(rendered-expected)>2:raise RuntimeError('Renderização incompleta; arquivo parcial não será enviado.')
       if rendering.stat().st_size>25*1024*1024:raise RuntimeError('Candidato acima do limite de 25 MB; não será enviado.')
       rendering.replace(target)
-      ready.write_text(json.dumps({'signature':signature,'size':target.stat().st_size,'duration':rendered}),encoding='utf-8')
+      ready.write_text(json.dumps({'signature':signature,'size':target.stat().st_size,'duration':rendered,'hdVerified':True}),encoding='utf-8')
       print(f'[VIDEO] Candidato {pos+1}/{len(planned_cuts)} validado e salvo para retomada.',flush=True)
      finally:rendering.unlink(missing_ok=True)
     finally:
@@ -412,7 +431,7 @@ try:
      gc.collect()
    if target.stat().st_size>25*1024*1024:raise RuntimeError('Um candidato ultrapassou 25 MB mesmo após ajuste de bitrate.')
    actual_duration=engine.probe(target)[0]
-   assets.append({'id':file_id,'path':str(target.resolve()),'title':cut['title'],'start':start,'end':end,'duration':actual_duration})
+   assets.append({'id':file_id,'path':str(target.resolve()),'title':'HD VERIFICADO · '+cut['title'],'start':start,'end':end,'duration':actual_duration})
 
   if src and src.is_file():
    src.unlink(missing_ok=True)
@@ -420,6 +439,7 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes Full HD ({target_quality}p) validados e exportados.',100)
 except Exception as error:
  status(f'Falha no motor na nuvem: {type(error).__name__}: {str(error)[-280:]}');raise
+
 
 
 

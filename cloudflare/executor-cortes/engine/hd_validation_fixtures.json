@@ -1,0 +1,513 @@
+{
+  "source": "https://kick.com/jama1bieber/videos/01a1c7e5-6108-7797-8b69-c860e46d17e5",
+  "cases": [
+    {
+      "case": "false-5-5",
+      "expected": false,
+      "instant": 25,
+      "kind": "ELIMINACAO",
+      "samples": [
+        {
+          "sec": 17,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 18,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 19,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 20,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 21,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 22,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 23,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 24,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 25,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 26,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 27,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 28,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 29,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 30,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 31,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 32,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 33,
+          "counter": 5,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        }
+      ]
+    },
+    {
+      "case": "real-3-4",
+      "expected": true,
+      "instant": 25,
+      "kind": "ELIMINACAO",
+      "samples": [
+        {
+          "sec": 17,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 18,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 19,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 20,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 21,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 22,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 23,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 24,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 25,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 26,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 27,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 28,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 29,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 30,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 31,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 32,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 33,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        }
+      ]
+    },
+    {
+      "case": "false-4-4",
+      "expected": false,
+      "instant": 25,
+      "kind": "ELIMINACAO",
+      "samples": [
+        {
+          "sec": 17,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 18,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 19,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 20,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 21,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 22,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 23,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 24,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 25,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 26,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 27,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 28,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 29,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 30,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 31,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 32,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 33,
+          "counter": 4,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        }
+      ]
+    },
+    {
+      "case": "real-2-3",
+      "expected": true,
+      "instant": 25,
+      "kind": "ELIMINACAO",
+      "samples": [
+        {
+          "sec": 17,
+          "counter": null,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 18,
+          "counter": 2,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 19,
+          "counter": 2,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 20,
+          "counter": 2,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 21,
+          "counter": 2,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 22,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 23,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 24,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 25,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 26,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 27,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 28,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 29,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 30,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 31,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 32,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        },
+        {
+          "sec": 33,
+          "counter": 3,
+          "spectating": false,
+          "pre_match": false,
+          "notice": null
+        }
+      ]
+    }
+  ]
+}
