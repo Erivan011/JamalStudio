@@ -1,4 +1,4 @@
-"""Motor local gratuito para nuvem — V12: eventos distintos e contador incerto.
+"""Motor local gratuito para nuvem — V13: leitura HUD2 do pacote Live5.
 Filtros conservadores de partida, morte e modo espectador:
 1. Máquina de Estados da Partida (PRE_MATCH -> ALIVE -> DEAD_SPECTATING):
    - Avisos explícitos de morte ou espectador ativam DEAD_SPECTATING. Saltos do contador ativam COUNTER_UNCERTAIN e não comprovam morte nem abates.
@@ -62,6 +62,7 @@ class Reader:
             'Global.use_cls':False,'Global.log_level':'error',
             'Det.limit_type':'max','Det.limit_side_len':640})
         self.skull=np.load(Path(__file__).with_name('hud_skull_mask.npy'),allow_pickle=False)
+        self.templates=[np.asarray(t,dtype=np.uint8) for t in [[[0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0], [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0], [255, 0, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 255], [255, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 255, 255], [255, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0], [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0], [0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], [[0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0], [0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0], [0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0], [0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0], [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0], [0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0]]]]
         self._prev_counter_crop=None
         self._prev_counter_val=None
         self._prev_win_crop=None
@@ -83,36 +84,63 @@ class Reader:
             self._prev_win_res=res
         return res
 
-    def counter(self,frame,roi):
-        h,w=frame.shape[:2];x,y,r,b=roi
-        # Confere o icone de caveira no HUD para nao ler numeros de menus/XP como kills
-        icon=frame[int(h*.025):int(h*.065),int(w*.829):int(w*.845)]
-        if not icon.size:return None
-        hsv=cv2.cvtColor(icon,cv2.COLOR_BGR2HSV)
-        mask=cv2.inRange(hsv,(0,0,170),(180,100,255))
-        mask=cv2.resize(mask,(24,32),interpolation=cv2.INTER_NEAREST)>0
-        if not skull_matches(mask,self.skull):
-            self._prev_counter_crop=None
-            self._prev_counter_val=None
-            return None
-        crop=frame[int(y*h):int(b*h),int(x*w):int(r*w)]
-        if not crop.size:return None
-        if self._prev_counter_crop is not None and crop.shape==self._prev_counter_crop.shape:
-            diff=float(np.mean(np.abs(crop.astype(np.int16)-self._prev_counter_crop.astype(np.int16))))
-            if diff<self._diff_threshold:
-                return self._prev_counter_val
-        self._prev_counter_crop=crop.copy()
-        up=cv2.resize(crop,None,fx=4,fy=4,interpolation=cv2.INTER_CUBIC)
-        out=self.engine(up,use_det=False,use_cls=False)
+    def line(self, crop):
+        if not crop.size:
+            return '', 0.
+        out = self.engine(crop, use_det=False, use_cls=False)
         if not out.txts:
-            self._prev_counter_val=None
+            return '', 0.
+        return str(out.txts[0]), float(out.scores[0])
+
+    def icon_scores(self, frame):
+        # Todas as coordenadas pertencem a um HUD normalizado de 1280x720.
+        im = cv2.resize(frame, (1280, 720)) if frame.shape[:2] != (720, 1280) else frame
+        hsv = cv2.cvtColor(im[20:48, 1057:1081], cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (0, 0, 150), (180, 115, 255))
+        return tuple(float(cv2.matchTemplate(mask, t, cv2.TM_CCOEFF_NORMED).max()) for t in self.templates)
+
+    def state(self, frame, scores, check_text=True):
+        skull, person = scores
+        if person >= .62 and person - skull >= .1:
+            return 'ESPECTADOR_ICONE'
+        if not check_text:
+            return ''
+        h, w = frame.shape[:2]
+        for roi in ((.42, 0, .59, .045), (.4, .12, .62, .18)):
+            x, y, r, b = roi
+            text, confidence = self.line(frame[int(y*h):int(b*h), int(x*w):int(r*w)])
+            text = text.upper()
+            if confidence >= .7 and any(term in text for term in (
+                'ESPECTADOR', 'SPECTATING', 'AGUARDANDO JOGADORES',
+                'WAITING FOR PLAYERS', 'ELIMINADO POR', 'ELIMINATED BY')):
+                return text
+        return ''
+
+    def counter(self, frame, roi, scores=None):
+        skull, person = self.icon_scores(frame) if scores is None else scores
+        if skull < .55 or skull - person < .1:
             return None
-        text=str(out.txts[0]).strip()
-        confidence=float(out.scores[0])
-        if re.fullmatch(r'[0-9]{1,2}',text) and confidence>=.95 and int(text)<=45:
-            self._prev_counter_val=int(text)
-            return self._prev_counter_val
-        self._prev_counter_val=None
+        h, w = frame.shape[:2]
+        x, y, r, b = roi
+        crop = frame[int(y*h):int(b*h), int(x*w):int(r*w)]
+        if not crop.size:
+            return None
+        enlarged = cv2.resize(crop, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+        text, confidence = self.line(enlarged)
+        text = text.strip()
+        # O/o sao a grafia visual do zero neste recorte numerico junto a caveira.
+        if text in ('O', 'o'):
+            text = '0'
+        if re.fullmatch(r'[0-9]{1,2}', text) and confidence >= .78 and int(text) <= 50:
+            return int(text)
+        gray = cv2.cvtColor(enlarged, cv2.COLOR_BGR2GRAY)
+        mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+        text, confidence = self.line(cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR))
+        text = text.strip()
+        if text in ('O', 'o'):
+            text = '0'
+        if re.fullmatch(r'[0-9]{1,2}', text) and confidence >= .86 and int(text) <= 50:
+            return int(text)
         return None
 
 
@@ -211,7 +239,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
         'win':[.18,.06,.86,.42],
         'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])
     }
-    stamp={'v':'12.1-counter-recovery-no-expiry','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'13-hud2-personal-icon-votes','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -313,11 +341,11 @@ def scan(j,src,duration,db,flux,folder,cfg):
                 match_state='PRE_MATCH'
                 match_start_sec=sec
                 base=None;candidate=None;streak=0;zero_streak=0
-            elif last_count_sec>=0 and sec-last_count_sec>interval*2.5:
+            elif last_count_sec>=0 and sec-last_count_sec>6.0:
                 candidate=None;candidate_sec=None;streak=0
         else:
             missing_since=-1
-            if last_count_sec>=0 and sec-last_count_sec>interval*2.5:
+            if last_count_sec>=0 and sec-last_count_sec>6.0:
                 candidate=None;streak=0
             last_count_sec=sec
 
@@ -335,6 +363,8 @@ def scan(j,src,duration,db,flux,folder,cfg):
                     candidate=None;streak=0
             else:
                 zero_streak=0
+                if candidate_sec is not None and sec-candidate_sec>6.0:
+                    candidate=None;streak=0
                 if value==candidate:
                     streak+=1
                 else:
@@ -428,7 +458,14 @@ def scan(j,src,duration,db,flux,folder,cfg):
             blocked_samples+=1
             return {'i':i,'sec':sec,'found':[],'blocked':True,'pre_match':is_pre_match,'spectating':is_spectating,'status':status}
 
-        counter=reader.counter(frame,rois['counter'])
+        scores=reader.icon_scores(frame)
+        hud_state=reader.state(frame,scores,check_text=verify or i%max(1,round(2.5/interval))==0)
+        if hud_state:
+            blocked_samples+=1
+            pre=any(x in j.normalize(hud_state) for x in PRE_MATCH_KEYWORDS)
+            return {'i':i,'sec':sec,'found':[],'blocked':True,'pre_match':pre,
+                    'spectating':not pre,'status':hud_state}
+        counter=reader.counter(frame,rois['counter'],scores)
         # O aviso de eliminação é uma evidência independente. Não dependa de
         # uma leitura bem-sucedida do contador para procurar esse aviso.
         if verify or i%max(1,round(1.5/interval))==0:
@@ -495,5 +532,6 @@ def scan(j,src,duration,db,flux,folder,cfg):
         reader=None
         gc.collect()
     return sorted(events,key=lambda e:e.sec),[]
+
 
 
