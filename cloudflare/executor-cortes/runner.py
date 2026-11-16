@@ -265,7 +265,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v10-independent-hd-proof'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v11-hud2-hd-spectator-proof'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -300,7 +300,7 @@ try:
 
   src=download_analysis_proxy(engine,job['url'],folder)
   duration,*_=engine.probe(src)
-  status('Analisando HUD com filtro Anti-Lobby e Anti-Modo Espectador (V12).')
+  status('Analisando HUD com filtro Anti-Lobby e Anti-Modo Espectador (HUD2 V13).')
   original_say=engine.say
   def report(message,level='INFO'):
    original_say(message,level)
@@ -387,7 +387,7 @@ try:
    file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(cut['index'])))
    target=folder/(file_id+'.mp4')
    ready=folder/(file_id+'.ready.json')
-   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':3,'maxMb':render_budget_mb}
+   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':4,'maxMb':render_budget_mb}
    reusable=False
    if target.is_file() and ready.is_file():
     try:
@@ -439,6 +439,7 @@ try:
   status(f'Análise encerrada: {len(assets)} cortes Full HD ({target_quality}p) validados e exportados.',100)
 except Exception as error:
  status(f'Falha no motor na nuvem: {type(error).__name__}: {str(error)[-280:]}');raise
+
 
 
 

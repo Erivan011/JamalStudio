@@ -15,7 +15,10 @@ def stable_counter(rows):
 def judge(rows,instant,kind):
  if any(r.get('spectating') for r in rows if instant-8<=r['sec']<=instant):
   return {'ok':False,'reason':'Modo espectador/morte no trecho do evento.'}
- valid=[r for r in rows if not r.get('spectating') and not r.get('pre_match')]
+ # A death after the event may be legitimate, but later spectator counters
+ # and notices cannot supply the missing proof of the player's result.
+ death=min((r['sec'] for r in rows if r.get('spectating') and r['sec']>instant),default=float('inf'))
+ valid=[r for r in rows if r['sec']<death and not r.get('spectating') and not r.get('pre_match')]
  if len(valid)<6:return {'ok':False,'reason':'Poucos quadros HD legíveis.'}
  expected={'DERRUBADA'} if kind=='DERRUBADA' else {'VITORIA'} if kind=='VITORIA' else {'ELIMINACAO'} if kind=='ELIMINACAO' else {'ELIMINACAO','DERRUBADA','VITORIA'}
  for notice in expected:
@@ -45,11 +48,16 @@ def verify(path,instant,kind,normalize,reader=None):
    # These must be independent recognitions, never repetitions of a cached
    # low-resolution digit counted as several confirmations.
    reader._prev_counter_crop=None
-   count=reader.counter(frame,[.802,.025,.825,.065])
+   scores=reader.icon_scores(frame)
+   hud_state=normalize(reader.state(frame,scores,check_text=True))
+   count=reader.counter(frame,[.802,.025,.825,.065],scores)
    status=normalize(' '.join(t for t,_ in reader.read(frame,[.02,.68,.98,.98])+reader.read(frame,[.26,0,.86,.19])))
    roi=[.18,.06,.86,.42] if kind=='VITORIA' else [.25,.56,.82,.76]
    notice=classify('\n'.join(t for t,_ in reader.read(frame,roi)),normalize)
-   rows.append({'sec':sec,'counter':count,'spectating':any(t in status for t in SPECTATOR_OR_DEAD_KEYWORDS),
-                'pre_match':any(t in status for t in PRE_MATCH_KEYWORDS),'notice':notice[0] if notice else None})
+   pre_match=any(t in status or t in hud_state for t in PRE_MATCH_KEYWORDS)
+   spectating=(bool(hud_state) and not pre_match) or any(t in status for t in SPECTATOR_OR_DEAD_KEYWORDS)
+   rows.append({'sec':sec,'counter':count,'spectating':spectating,
+                'pre_match':pre_match,'hud_state':hud_state,'notice':notice[0] if notice else None})
   return {**judge(rows,instant,kind),'samples':rows}
  finally:cap.release()
+
