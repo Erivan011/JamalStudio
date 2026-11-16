@@ -673,14 +673,14 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     },
     {
       id: 'generator',
-      label: 'Estúdio 1080p',
+      label: 'Estúdio de cortes',
       shortLabel: 'Cortes',
       icon: Clapperboard,
-      badge: 'HD',
+      badge: null,
     },
     {
       id: 'content',
-      label: 'Biblioteca & Kanban',
+      label: 'Biblioteca',
       shortLabel: 'Vídeos',
       icon: Table2,
       badge: state.clips.length,
@@ -694,10 +694,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     },
     {
       id: 'tests',
-      label: 'Testes A/B & Plano',
+      label: 'Experimentos',
       shortLabel: 'Testes',
       icon: FlaskConical,
-      badge: '2',
+      badge: null,
     },
   ] as const;
 
@@ -734,7 +734,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 JAMAL STUDIO
               </span>
               <small className="text-[10px] font-semibold tracking-widest text-slate-400 block mt-1">
-                CLOUD 1080P & ALCANCE
+                CREATOR WORKSPACE
               </small>
             </div>
           </a>
@@ -752,8 +752,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
         {/* Workspace Pill */}
         <div className="desktop-only hidden lg:flex mx-4 mt-4 px-3 py-2 rounded-xl bg-[#121622] border border-[#22283c] items-center gap-2 text-xs text-slate-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Cloud 1080p · Hostless</span>
+          <span className="w-2 h-2 rounded-full bg-indigo-400" />
+          <span>Seu espaço de criação</span>
           <ShieldCheck size={14} className="ml-auto text-indigo-400" />
         </div>
 
@@ -909,7 +909,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-white truncate">Jamal</div>
-            <div className="text-[11px] text-slate-400">Sincronizado em tempo real</div>
+            <div className="text-[11px] text-slate-400">Espaço privado de Jamal</div>
           </div>
           {!preview && (
             <button
@@ -1000,13 +1000,13 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
-                : 'Sincronizado'}
+                : 'Aguardando sincronização'}
             </span>
 
             <button
               onClick={() => newClip()}
               disabled={loading || busy}
-              className="hidden lg:inline-flex primary"
+              className="studio-desktop-create primary"
             >
               <Plus size={15} /> Novo conteúdo
             </button>
@@ -1035,44 +1035,32 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {/* Hero Row */}
           <div className="dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <div
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase mb-3 border"
-                style={{
-                  background: 'var(--accent-dim)',
-                  borderColor: 'var(--accent)',
-                  color: '#ffffff',
-                }}
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ background: 'var(--accent-light)' }}
-                />
-                Estúdio Privado · Full HD 1080p & Métricas Reais
-              </div>
+              <div className="studio-eyebrow"><span /> JAMAL / CREATOR STUDIO</div>
               <h1 className="dashboard-title font-extrabold tracking-tight text-white">
                 {tab === 'overview'
-                  ? 'Cada corte, um próximo passo.'
+                  ? 'Seu conteúdo. Próximo nível.'
                   : tab === 'content'
-                  ? 'Biblioteca e Fluxo de Produção.'
+                  ? 'Tudo o que você cria, aqui.'
                   : tab === 'calendar'
-                  ? 'Constância sem correria.'
+                  ? 'Uma agenda. Mais constância.'
                   : tab === 'generator'
-                  ? 'Da live ao corte em Full HD 1080p.'
-                  : 'Teste. Compare. Aprenda.'}
+                  ? 'Grandes jogadas merecem replay.'
+                  : 'Descubra o que funciona.'}
               </h1>
               <p className="dashboard-subtitle text-sm mt-1.5">
                 {tab === 'overview'
-                  ? 'Transforme as lives da Kick em cortes verticais 1080p no TikTok e Instagram — separando com clareza o alcance orgânico.'
+                  ? 'Da sua próxima jogada ao próximo post. Produção, agenda e resultados em um só lugar.'
                   : tab === 'content'
-                  ? 'Gerencie seus vídeos em Cartões Mobile, Tabela ou Quadro Kanban com edição rápida de status e origem.'
+                  ? 'Organize seus vídeos, acompanhe a produção e encontre o próximo a publicar.'
                   : tab === 'calendar'
                   ? 'Agenda em horário de Brasília (BRT), sincronizada entre celular e computador.'
                   : tab === 'generator'
-                  ? 'Extraia cortes em 1080p Vertical (9:16 com banner) ou Horizontal direto da Hostless Cloud (1024 MB RAM).'
+                  ? 'Analise suas lives e acompanhe cada etapa até os cortes aprovados, com áudio original.'
                   : 'Experimentos práticos com uma mudança por vez e taxas auditadas.'}
               </p>
             </div>
 
+            {tab === 'generator' && <div className="studio-hero-mark" aria-hidden="true"><Clapperboard size={64} strokeWidth={1} /><span>CAPTURE THE MOMENT</span></div>}
             {/* Global Network Segmented Filter */}
             {tab !== 'generator' && (
               <div
@@ -1154,7 +1142,25 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
           {/* TAB 1: OVERVIEW */}
           {tab === 'overview' && (
-            <div className="space-y-6">
+            <div className="studio-overview space-y-6" key="overview">
+              <section className="studio-launchpad" aria-label="Seu fluxo de produção">
+                <button className="studio-launch studio-launch-featured" onClick={() => setTab('generator')}>
+                  <span className="studio-launch-icon"><Clapperboard size={23} /></span>
+                  <span className="studio-launch-copy"><small>01 / CRIAR</small><strong>Encontre o próximo destaque</strong><span>Abra uma live no estúdio de cortes</span></span>
+                  <ArrowUpRight size={20} />
+                </button>
+                <button className="studio-launch" onClick={() => setTab('content')}>
+                  <span className="studio-launch-icon"><Table2 size={21} /></span>
+                  <span className="studio-launch-copy"><small>02 / ORGANIZAR</small><strong>Sua biblioteca</strong><span>{loading ? 'Carregando conteúdos…' : `${state.clips.length} conteúdos no catálogo`}</span></span>
+                  <ArrowUpRight size={18} />
+                </button>
+                <button className="studio-launch" onClick={() => setTab('calendar')}>
+                  <span className="studio-launch-icon"><CalendarDays size={21} /></span>
+                  <span className="studio-launch-copy"><small>03 / PLANEJAR</small><strong>Próximas publicações</strong><span>{loading ? 'Carregando agenda…' : `${state.clips.filter(c => c.status === 'Agendado').length} conteúdos agendados`}</span></span>
+                  <ArrowUpRight size={18} />
+                </button>
+              </section>
+              <div className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
               <MetricoolLink />
               <Channels
                 preview={preview}
@@ -3065,3 +3071,4 @@ function Editor({
     </div>
   );
 }
+
