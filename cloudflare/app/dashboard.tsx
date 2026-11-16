@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Users,
   ArrowDownToLine,
   ArrowUpFromLine,
   ArrowUpRight,
@@ -61,9 +62,10 @@ import Generator from './generator';
 import Channels from './channels';
 import MetricoolLink from './metricool-link';
 import StudioCommand from './studio-command';
+import StudioHome from './studio-home';
 import { watchAverage, durationSummary, weekBounds } from '@/lib/insights';
 
-type Tab = 'overview' | 'generator' | 'content' | 'calendar' | 'tests';
+type Tab = 'overview' | 'generator' | 'content' | 'calendar' | 'audience' | 'tests';
 type ContentView = 'cards' | 'table' | 'kanban';
 type ChartMode = 'views' | 'retention';
 type EditorTab = 'plan' | 'metrics';
@@ -514,14 +516,14 @@ export default function Dashboard({ preview }: { preview: boolean }) {
       state.clips.filter(
         (c) =>
           (network === 'Todas' || c.platform === network) &&
-          (origin === 'Todas' || c.origin === origin) &&
+          (tab !== 'content' || ((origin === 'Todas' || c.origin === origin) &&
           (status === 'Todos' || c.status === status) &&
           (!search ||
             `${c.title} ${c.hook} ${c.notes}`
               .toLocaleLowerCase()
-              .includes(search.toLocaleLowerCase()))
+              .includes(search.toLocaleLowerCase()))))
       ),
-    [state, network, origin, status, search]
+    [state, network, origin, status, search, tab]
   );
 
   const measure = useMemo(() => totals(filtered), [filtered]);
@@ -708,6 +710,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
       icon: CalendarDays,
       badge: groups.length,
     },
+    {id: 'audience', label: 'Audiência e resultados', shortLabel: 'Métricas', icon: Users, badge: null},
     {
       id: 'tests',
       label: 'Experimentos',
@@ -804,7 +807,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   }
                 >
                   <Icon size={17} />
-                  <span>{mobileMode ? n.shortLabel : n.label}</span>
+                  <span className="studio-nav-full">{n.label}</span><span className="studio-nav-short">{n.shortLabel}</span>
                   {n.badge !== null && (
                     <span
                       className={cx(
@@ -1013,7 +1016,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
         <div className="dashboard-content mx-auto p-4 sm:p-8 space-y-6">
           {/* Hero Row */}
-          <div className={cx("dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4", tab === "overview" && "studio-masthead")}>
+          <div className={cx("dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4", tab === "overview" && "studio-home-intro")}>
             <div>
               <div className="studio-eyebrow"><span /> JAMAL / CREATOR STUDIO</div>
               <h1 className="dashboard-title font-extrabold tracking-tight text-white">
@@ -1025,6 +1028,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   ? 'Uma agenda. Mais constância.'
                   : tab === 'generator'
                   ? 'Grandes jogadas merecem replay.'
+                  : tab === 'audience'
+                  ? 'Resultados com contexto.'
                   : 'Descubra o que funciona.'}
               </h1>
               <p className="dashboard-subtitle text-sm mt-1.5">
@@ -1036,6 +1041,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   ? 'Agenda em horário de Brasília (BRT), sincronizada entre celular e computador.'
                   : tab === 'generator'
                   ? 'Analise suas lives e acompanhe cada etapa até os cortes aprovados, com áudio original.'
+                  : tab === 'audience'
+                  ? 'Consulte seguidores, visualizações e a data de cada fonte, sem confundir consulta recente com dado atualizado.'
                   : 'Experimentos práticos com uma mudança por vez e taxas auditadas.'}
               </p>
             </div>
@@ -1122,27 +1129,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             />
           )}
 
-          {/* TAB 1: OVERVIEW */}
-          {tab === 'overview' && (
-            <div className="studio-overview space-y-6" key="overview">
-              <nav className="studio-section-links" aria-label="Atalhos da visão geral"><span>NESTA VISÃO</span><a href="#studio-performance">Resultados</a><a href="#studio-audience">Audiência</a><button onClick={() => setTab('content')}>Abrir biblioteca <ArrowUpRight size={12}/></button></nav>
-              <section className="studio-launchpad" aria-label="Seu fluxo de produção">
-                <button className="studio-launch studio-launch-featured" onClick={() => setTab('generator')}>
-                  <span className="studio-launch-icon"><Clapperboard size={23} /></span>
-                  <span className="studio-launch-copy"><small>01 / CRIAR</small><strong>Encontre o próximo destaque</strong><span>Abra uma live no estúdio de cortes</span></span>
-                  <ArrowUpRight size={20} />
-                </button>
-                <button className="studio-launch" onClick={() => setTab('content')}>
-                  <span className="studio-launch-icon"><Table2 size={21} /></span>
-                  <span className="studio-launch-copy"><small>02 / ORGANIZAR</small><strong>Sua biblioteca</strong><span>{loading ? 'Carregando conteúdos…' : `${state.clips.length} conteúdos no catálogo`}</span></span>
-                  <ArrowUpRight size={18} />
-                </button>
-                <button className="studio-launch" onClick={() => setTab('calendar')}>
-                  <span className="studio-launch-icon"><CalendarDays size={21} /></span>
-                  <span className="studio-launch-copy"><small>03 / PLANEJAR</small><strong>Próximas publicações</strong><span>{loading ? 'Carregando agenda…' : `${state.clips.filter(c => c.status === 'Agendado').length} conteúdos agendados`}</span></span>
-                  <ArrowUpRight size={18} />
-                </button>
-              </section>
+          {tab === 'overview' && <StudioHome state={state} loading={loading} onStage={stage => {setStatus(stage);setSearch('');setOrigin('Todas');setNetwork('Todas');setTab('content')}} onOpen={screen => {setNetwork('Todas');setTab(screen)}} onEdit={setEditing} onNew={() => newClip()}/>}
+          {/* AUDIENCE AND ANALYTICS */}
+          {tab === 'audience' && (
+            <div className="studio-overview space-y-6" key="audience">
               <div id="studio-performance" className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
               {/* 4 KPI CARDS */}
               <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
@@ -1282,7 +1272,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
 
               <div id="studio-audience" className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
-              <MetricoolLink />
+              <details className="pro-integrations"><summary>Conexão Instagram e TikTok · configurar ou conferir</summary><MetricoolLink /></details>
               <Channels
                 preview={preview}
                 clips={state.clips}

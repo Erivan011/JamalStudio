@@ -1,12 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Search,ArrowUpRight,Clapperboard,LayoutDashboard,Table2,CalendarDays,FlaskConical,X} from 'lucide-react';
-type Tab='overview'|'generator'|'content'|'calendar'|'tests';
+type Tab='overview'|'generator'|'content'|'calendar'|'audience'|'tests';
 const destinations=[
  {id:'overview' as Tab,label:'Visão geral',description:'Produção e resultados',icon:LayoutDashboard},
  {id:'generator' as Tab,label:'Estúdio de cortes',description:'Analisar lives e revisar clipes',icon:Clapperboard},
  {id:'content' as Tab,label:'Biblioteca',description:'Vídeos, cartões e quadro de produção',icon:Table2},
  {id:'calendar' as Tab,label:'Agenda',description:'Planejar as próximas publicações',icon:CalendarDays},
+ {id:'audience' as Tab,label:'Audiência e resultados',description:'Seguidores, visualizações e fontes',icon:LayoutDashboard},
  {id:'tests' as Tab,label:'Experimentos',description:'Comparar ideias e retenção',icon:FlaskConical},
 ];
 export default function StudioCommand({onClose,onNavigate,onSearch}:{onClose:()=>void;onNavigate:(tab:Tab)=>void;onSearch:(query:string)=>void}){
