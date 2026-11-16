@@ -1125,6 +1125,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {/* TAB 1: OVERVIEW */}
           {tab === 'overview' && (
             <div className="studio-overview space-y-6" key="overview">
+              <nav className="studio-section-links" aria-label="Atalhos da visão geral"><span>NESTA VISÃO</span><a href="#studio-performance">Resultados</a><a href="#studio-audience">Audiência</a><button onClick={() => setTab('content')}>Abrir biblioteca <ArrowUpRight size={12}/></button></nav>
               <section className="studio-launchpad" aria-label="Seu fluxo de produção">
                 <button className="studio-launch studio-launch-featured" onClick={() => setTab('generator')}>
                   <span className="studio-launch-icon"><Clapperboard size={23} /></span>
@@ -1142,7 +1143,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <ArrowUpRight size={18} />
                 </button>
               </section>
-              <div className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
+              <div id="studio-performance" className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
               {/* 4 KPI CARDS */}
               <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {/* KPI 1 */}
@@ -1280,7 +1281,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
               </div>
 
-              <div className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
+              <div id="studio-audience" className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
               <MetricoolLink />
               <Channels
                 preview={preview}
@@ -1778,6 +1779,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               <div className="studio-library-stages" role="group" aria-label="Etapas da produção">
                 {(['Todos', ...statuses] as const).map(stage => <button key={stage} aria-pressed={status === stage} onClick={() => setStatus(stage)}><span>{stage === 'Todos' ? 'Todos os vídeos' : stage}</span><b>{loading ? '—' : state.clips.filter(c => (network === 'Todas' || c.platform === network) && (stage === 'Todos' || c.status === stage)).length}</b></button>)}
               </div>
+              {(search || origin !== 'Todas' || status !== 'Todos' || network !== 'Todas') && <div className="studio-filter-chips" aria-label="Filtros aplicados"><span role="status">{filtered.length} resultados</span>{search && <button onClick={() => setSearch('')} aria-label="Remover filtro de busca">Busca: {search}<X size={12}/></button>}{origin !== 'Todas' && <button onClick={() => setOrigin('Todas')} aria-label="Remover filtro de origem">{origin}<X size={12}/></button>}{status !== 'Todos' && <button onClick={() => setStatus('Todos')} aria-label="Remover filtro de status">{status}<X size={12}/></button>}{network !== 'Todas' && <button onClick={() => setNetwork('Todas')} aria-label="Remover filtro de rede">{network}<X size={12}/></button>}<button className="studio-filter-reset" onClick={() => {setSearch('');setOrigin('Todas');setStatus('Todos');setNetwork('Todas')}}>Limpar todos</button></div>}
               {/* Filter Bar */}
               <div className="studio-library-filters p-4 sm:px-6 bg-[#0d1018] border-b border-[#22283c] grid grid-cols-1 md:grid-cols-12 gap-3">
                 <label className="md:col-span-6 flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#121622] border border-[#2f3854] focus-within:border-indigo-400">
@@ -1801,7 +1803,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   )}
                 </label>
 
-                <div className="md:col-span-3">
+                <details className="studio-advanced-filters"><summary>Filtros avançados <span>{Number(origin !== 'Todas') + Number(status !== 'Todos') || ''}</span></summary><div>                <div className="studio-filter-field">
                   <select
                     aria-label="Filtrar origem"
                     value={origin}
@@ -1817,7 +1819,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="studio-filter-field">
                   <select
                     aria-label="Filtrar status"
                     value={status}
@@ -1831,7 +1833,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       </option>
                     ))}
                   </select>
-                </div>
+                </div></div></details>
               </div>
 
               {!loading && !filtered.length && <div className="studio-empty-state"><span className="studio-empty-art"><Clapperboard size={34} strokeWidth={1.3}/></span><span className="studio-eyebrow">SUA PRÓXIMA CRIAÇÃO COMEÇA AQUI</span><h3>{state.clips.length ? 'Nenhum vídeo com esses filtros' : 'Uma biblioteca cheia de possibilidades'}</h3><p>{state.clips.length ? 'Experimente outra busca ou limpe os filtros para reencontrar seus conteúdos.' : 'Traga uma live para o estúdio ou registre uma ideia. Seus vídeos ficam organizados em cada etapa da produção.'}</p><div>{state.clips.length ? <button className="secondary" onClick={() => {setSearch('');setOrigin('Todas');setStatus('Todos');setNetwork('Todas')}}><RefreshCw size={15}/> Limpar filtros</button> : <><button className="primary" onClick={() => setTab('generator')}><Clapperboard size={16}/> Abrir estúdio</button><button className="secondary" onClick={() => newClip()}><Plus size={16}/> Registrar ideia</button></>}</div></div>}

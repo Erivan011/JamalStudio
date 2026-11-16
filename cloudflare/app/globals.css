@@ -1217,10 +1217,10 @@ p {
 .studio-command-trigger { display: flex; align-items: center; gap: 8px; padding: 9px 11px; color: var(--muted); background: var(--bg-elevated); border: 1px solid var(--line); border-radius: 9px; font-size: 11px; }
 .studio-command-trigger:hover { color: var(--text); border-color: var(--line-strong); }
 .studio-command-trigger kbd { font-size: 9px; margin-left: 12px; font-family: inherit; opacity: .65; }
-.studio-masthead { min-height: 260px; align-items: center; padding-right: 210px; }
-.studio-masthead .dashboard-title { font-size: clamp(32px, 3.1vw, 46px); max-width: 18ch; }
+.studio-masthead { min-height: 208px; align-items: center; padding-right: 210px; }
+.studio-masthead .dashboard-title { font-size: clamp(28px, 2.8vw, 38px); max-width: 18ch; }
 .studio-masthead .studio-network-filter { position: absolute; bottom: 24px; right: 24px; z-index: 2; }
-.studio-reel { position: absolute; right: 38px; top: 23px; width: 118px; height: 162px; transform: rotate(7deg); }
+.studio-reel { position: absolute; right: 38px; top: 23px; width: 118px; height: 138px; transform: rotate(7deg); }
 .studio-reel::before, .studio-reel::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line-strong); border-radius: 13px; background: var(--bg-elevated); transform: rotate(-16deg); z-index: -1; }
 .studio-reel::after { transform: rotate(-8deg); border-color: var(--accent); opacity: .35; }
 .studio-reel-frame { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; height: 100%; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); border-radius: 13px; background: linear-gradient(145deg, var(--panel-hover), var(--bg)); box-shadow: 0 12px 30px #0004; }
@@ -1228,8 +1228,8 @@ p {
 .studio-reel-frame svg { color: var(--accent-light); }
 .studio-reel-frame b { font-size: 14px; line-height: 1.1; letter-spacing: -.05em; font-weight: 800; }
 .studio-reel-frame small { font-size: 6px; letter-spacing: .1em; color: var(--muted); }
-.dashboard-hero:not(.studio-masthead) { min-height: 180px; }
-.dashboard-hero:not(.studio-masthead) .dashboard-title { font-size: clamp(28px, 3vw, 38px); }
+.dashboard-hero:not(.studio-masthead) { min-height: 132px; }
+.dashboard-hero:not(.studio-masthead) .dashboard-title { font-size: clamp(26px, 2.5vw, 32px); }
 .studio-library { box-shadow: 0 8px 30px #0001; }
 .studio-library-stages { display: flex; gap: 6px; padding: 14px 20px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .studio-library-stages button { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 9px 12px; min-height: 38px; border-radius: 8px; font-size: 11px; color: var(--muted); border: 1px solid transparent; }
@@ -1518,3 +1518,36 @@ p {
 .audience-history-records { max-height: 200px; overflow-y: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .audience-history-records > b { display: block; font-size: 9px; margin-bottom: 8px; color: var(--muted); font-weight: 500; }
 .audience-history-records > span { display: flex; justify-content: space-between; padding-block: 7px; border-top: 1px solid var(--line); font-size: 10px; }
+
+/* Focused hierarchy and progressive filters. */
+.studio-section-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
+.studio-section-links > span { color: var(--muted); font-size: 9px; letter-spacing: .12em; margin-right: 6px; }
+.studio-section-links a, .studio-section-links button { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 7px; font-size: 11px; color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--line); }
+.studio-section-links a:hover, .studio-section-links button:hover { border-color: var(--accent-light); color: var(--text); }
+#studio-performance, #studio-audience { scroll-margin-top: calc(var(--pwa-offset, 0px) + 88px); }
+.studio-library-filters { display: flex; align-items: flex-start; flex-wrap: wrap; }
+.studio-library-filters > label { flex: 1; min-width: min(240px,100%); min-height: 42px; }
+.studio-advanced-filters { min-width: 210px; }
+.studio-advanced-filters > summary { cursor: pointer; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px; border: 1px solid var(--line-strong); border-radius: 9px; font-size: 11px; color: var(--text-secondary); list-style: none; }
+.studio-advanced-filters > summary::after { content: '+'; color: var(--muted); }
+.studio-advanced-filters[open] > summary::after { content: '−'; }
+.studio-advanced-filters > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }
+.studio-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.studio-filter-chips > span { font-size: 11px; color: var(--muted); margin-right: 5px; }
+.studio-filter-chips button { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; overflow-wrap: anywhere; font-size: 10px; padding: 6px 9px; border-radius: 6px; color: var(--accent-light); background: var(--accent-dim); }
+.studio-filter-chips button svg { flex-shrink: 0; }
+.studio-filter-chips button.studio-filter-reset { background: transparent; color: var(--muted); text-decoration: underline; }
+.audience-health { font-size: 10px; }
+.audience-network > footer span, .audience-spark > span { font-size: 10px; }
+.dashboard-hero::after { opacity: .1; }
+@container workspace (max-width:700px) {
+ .studio-advanced-filters { width: 100%; min-width: 0; }
+ .studio-library-filters > label { width: 100%; }
+ .studio-filter-chips { padding-inline: 12px; }
+ .studio-filter-chips button { min-height: 36px; }
+ .studio-section-links > span { flex-basis: 100%; margin-bottom: 3px; }
+ .dashboard-hero, .dashboard-shell.is-mobile-mode .dashboard-hero { padding: 20px; min-height: 0; }
+ .dashboard-title, .studio-masthead .dashboard-title, .dashboard-shell.is-mobile-mode .dashboard-title { font-size: 28px; }
+ .dashboard-topbar { backdrop-filter: none; background: var(--bg); }
+ .dashboard-hero::after { display: none; }
+}
