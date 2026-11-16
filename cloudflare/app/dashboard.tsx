@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {createPortal} from 'react-dom';
 import {
   Activity,
   Users,
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   Smartphone,
   Monitor,
+  Menu,
   Sparkles,
   Table2,
   Target,
@@ -63,6 +65,7 @@ import Channels from './channels';
 import MetricoolLink from './metricool-link';
 import StudioCommand from './studio-command';
 import StudioHome from './studio-home';
+import MobileSheet from './mobile-sheet';
 import { watchAverage, durationSummary, weekBounds } from '@/lib/insights';
 
 type Tab = 'overview' | 'generator' | 'content' | 'calendar' | 'audience' | 'tests';
@@ -199,6 +202,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
   const [theme, setTheme] = useState<ThemeId>('indigo');
   const [mobileMode, setMobileMode] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(!preview);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -252,16 +256,16 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (!editing && !imported && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!editing && !imported && !mobileMenuOpen && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault(); setCommandOpen(open => !open);
       }
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [editing, imported]);
+  }, [editing, imported, mobileMenuOpen]);
 
   useEffect(() => {
-    document.querySelector('.dashboard-main')?.scrollIntoView({block: 'start'});
+    window.scrollTo({top:0,left:0,behavior:'instant'});
   }, [tab]);
 
   async function reload() {
@@ -758,15 +762,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             </div>
           </a>
 
-          <div className="flex lg:hidden items-center gap-1.5">
-            <button
-              onClick={() => newClip()}
-              disabled={loading || busy}
-              className="studio-mobile-create primary !py-2 !px-3 !text-xs"
-            >
-              <Plus size={14} /> Novo
-            </button>
-          </div>
+          <div className="mobile-header-actions"><button aria-label="Buscar no estúdio" onClick={() => setCommandOpen(true)}><Search size={19}/></button><button aria-label="Criar conteúdo" disabled={loading||busy} onClick={() => newClip()}><Plus size={21}/></button><button aria-label="Opções do estúdio" onClick={() => setMobileMenuOpen(true)}><Menu size={20}/></button></div>
         </div>
 
         {/* Navigation */}
@@ -781,7 +777,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               return (
                 <button
                   key={n.id}
-                  onClick={() => setTab(n.id)}
+                  data-screen={n.id}
+                  onClick={() => {setTab(n.id);if(tab===n.id)window.scrollTo({top:0,left:0,behavior:'instant'})}}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
                     'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap',
@@ -816,6 +813,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </button>
               );
             })}
+            <button className="mobile-more-navigation" aria-label="Mais opções" aria-current={tab==='calendar'||tab==='tests'?'page':undefined} onClick={() => setMobileMenuOpen(true)}><Menu size={19}/><span>Mais</span></button>
           </nav>
         </div>
 
@@ -2572,6 +2570,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         </div>
       </main>
 
+      {mobileMenuOpen && <MobileSheet title="Seu estúdio" onClose={() => setMobileMenuOpen(false)}><div className="mobile-studio-menu"><div className="mobile-menu-navigation"><button onClick={() => {setTab('calendar');setMobileMenuOpen(false)}}><CalendarDays size={20}/><span>Agenda<small>Planeje suas publicações</small></span><ChevronRight size={17}/></button><button onClick={() => {setTab('tests');setMobileMenuOpen(false)}}><FlaskConical size={20}/><span>Experimentos<small>Compare ideias e retenção</small></span><ChevronRight size={17}/></button></div><section><h3>Aparência</h3><div className="mobile-menu-themes">{THEMES.map(t => <button key={t.id} aria-pressed={theme===t.id} onClick={() => selectTheme(t.id)}><i style={{background:t.dot}}/>{t.label.split(' ')[0]}{theme===t.id&&<Check size={14}/>}</button>)}</div></section><section><h3>Visualização</h3><div className="mobile-menu-layouts"><button aria-pressed={!mobileMode} onClick={() => selectLayout(false)}><Monitor size={17}/> PC</button><button aria-pressed={mobileMode} onClick={() => selectLayout(true)}><Smartphone size={17}/> Mobile</button></div></section>{!preview&&<button className="mobile-menu-logout" onClick={async () => {try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok)throw Error();window.location.assign('/')}catch{setError('Não foi possível encerrar a sessão.');setMobileMenuOpen(false)}}}><LogOut size={17}/> Sair da conta</button>}</div></MobileSheet>}
       {commandOpen && <StudioCommand onClose={() => setCommandOpen(false)} onNavigate={setTab} onSearch={query => {setSearch(query);setOrigin('Todas');setStatus('Todos');setNetwork('Todas');setTab('content')}}/>}
       {/* SLIDE-OVER EDITOR DRAWER */}
       {editing && (
@@ -2664,7 +2663,7 @@ function Editor({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    first.current?.focus();
+    (first.current || form.current?.querySelector<HTMLButtonElement>('button'))?.focus();
     const old = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const keyboard = (event: KeyboardEvent) => {
@@ -2700,7 +2699,7 @@ function Editor({
     ['spend', 'Valor promovido (R$)'],
   ];
 
-  return (
+  return createPortal(
     <div
       className="studio-editor-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
       onClick={(e) => {
@@ -3061,7 +3060,7 @@ function Editor({
           </div>
         </footer>
       </form>
-    </div>
+    </div>, document.body
   );
 }
 
