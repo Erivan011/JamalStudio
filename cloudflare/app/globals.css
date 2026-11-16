@@ -1788,3 +1788,4 @@ body:has(.dashboard-shell) { background:#151618; }
 @media (max-width:1023px) { .media-collection-tabs { gap:14px; }.media-result-count.is-unfiltered { display:none; } }
 .dashboard-shell.is-mobile-mode .media-collection-tabs { gap:14px; }
 .dashboard-shell.is-mobile-mode .media-result-count.is-unfiltered { display:none; }
+.dashboard-shell.is-mobile-mode .dashboard-sidebar { position:sticky!important;top:var(--pwa-offset,0px)!important;z-index:60; }
