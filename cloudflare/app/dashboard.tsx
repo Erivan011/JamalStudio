@@ -142,7 +142,7 @@ function StatusBadge({ name }: { name: string }) {
     name === 'Publicado'
       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
       : name === 'Agendado'
-      ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+      ? 'bg-indigo-500/15 text-[var(--accent-light)] border-indigo-500/30'
       : name === 'Pronto'
       ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
       : name === 'Em edição'
@@ -767,15 +767,13 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
         {/* Navigation */}
         <div className="px-3 py-2 lg:py-5">
-          <p className="desktop-only hidden lg:block text-[10px] font-bold tracking-widest text-slate-400 uppercase px-3 mb-2">
-            WORKSPACE
-          </p>
+
           <nav className="flex lg:flex-col gap-1.5 overflow-x-auto">
             {nav.map((n) => {
               const Icon = n.icon;
               const active = tab === n.id;
               return (
-                <button
+                <React.Fragment key={n.id}>{n.id==='overview'&&<span className="studio-nav-section">PRODUÇÃO</span>}{n.id==='audience'&&<span className="studio-nav-section">ANÁLISE</span>}<button
                   key={n.id}
                   data-screen={n.id}
                   onClick={() => {setTab(n.id);if(tab===n.id)window.scrollTo({top:0,left:0,behavior:'instant'})}}
@@ -810,7 +808,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       {n.badge}
                     </span>
                   )}
-                </button>
+                </button></React.Fragment>
               );
             })}
             <button className="mobile-more-navigation" aria-label="Mais opções" aria-current={tab==='calendar'||tab==='tests'?'page':undefined} onClick={() => setMobileMenuOpen(true)}><Menu size={19}/><span>Mais</span></button>
@@ -821,7 +819,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         <div className="desktop-only hidden lg:block mx-4 my-2 p-4 rounded-2xl bg-[var(--panel)] border border-[var(--line)]">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-white flex items-center gap-1.5">
-              <Target size={15} className="text-indigo-400" /> Meta da Semana
+              <Target size={15} className="text-[var(--accent-light)]" /> Meta da Semana
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -849,7 +847,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             <span className="text-slate-300">
               <b>{weeklyCount}</b> de <b>{state.weeklyGoal}</b> cortes nesta semana
             </span>
-            <span className="text-indigo-400 font-bold tabular-nums">
+            <span className="text-[var(--accent-light)] font-bold tabular-nums">
               {weeklyProgressPct}%
             </span>
           </div>
@@ -915,7 +913,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
         {/* Owner Footer */}
         <div className="desktop-only hidden lg:flex items-center gap-3 p-4 mt-2 border-t border-[var(--line)] bg-[#08090e]/60">
-          <div className="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 font-bold grid place-items-center text-sm">
+          <div className="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/40 text-[var(--accent-light)] font-bold grid place-items-center text-sm">
             J
           </div>
           <div className="min-w-0">
@@ -968,7 +966,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             <button className="studio-command-trigger" onClick={() => setCommandOpen(true)} aria-label="Buscar no estúdio"><Search size={15}/><span>Buscar</span><kbd>⌘ / Ctrl K</kbd></button>
 
             <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-[var(--panel)] border border-[var(--line)] px-3 py-1.5 rounded-full">
-              <Clock3 size={13} className="text-indigo-400" />
+              <Clock3 size={13} className="text-[var(--accent-light)]" />
               {savedAt
                 ? 'Salvo ' +
                   new Date(savedAt).toLocaleTimeString('pt-BR', {
@@ -1019,9 +1017,9 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   : tab === 'calendar'
                   ? 'Uma agenda. Mais constância.'
                   : tab === 'generator'
-                  ? 'Grandes jogadas merecem replay.'
+                  ? 'Estúdio de cortes'
                   : tab === 'audience'
-                  ? 'Resultados com contexto.'
+                  ? 'Audiência e resultados'
                   : 'Descubra o que funciona.'}
               </h1>
               <p className="dashboard-subtitle text-sm mt-1.5">
@@ -1057,7 +1055,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       className={cx(
                         'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                         active
-                          ? 'bg-[#1f263d] text-white shadow-sm border border-white/15'
+                          ? 'bg-[var(--panel-hover)] text-white shadow-sm border border-white/15'
                           : 'text-slate-400 hover:text-white'
                       )}
                     >
@@ -1125,7 +1123,13 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {/* AUDIENCE AND ANALYTICS */}
           {tab === 'audience' && (
             <div className="studio-overview space-y-6" key="audience">
-              <div id="studio-performance" className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
+              <Channels
+                preview={preview}
+                clips={state.clips}
+                onCuts={() => setTab('generator')}
+              />
+                            <details className="pro-integrations"><summary>Conexão Instagram e TikTok · configurar ou conferir</summary><MetricoolLink /></details>
+<details className="studio-catalogue-insights"><summary><BarChart3 size={17}/><span>Resultados do catálogo e retenção<small>Métricas registradas nos conteúdos, separadas dos totais recebidos das redes.</small></span><ChevronRight size={17}/></summary><div className="space-y-6">              <div id="studio-performance" className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
               {/* 4 KPI CARDS */}
               <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {/* KPI 1 */}
@@ -1149,7 +1153,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   {measure.organicCount === 0 ? (
                     <button
                       onClick={reviewOrigins}
-                      className="w-full mt-1 py-2 px-3 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-300 text-xs font-semibold flex items-center justify-between transition-colors"
+                      className="w-full mt-1 py-2 px-3 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-[var(--accent-light)] text-xs font-semibold flex items-center justify-between transition-colors"
                     >
                       <span>Classificar origem</span>
                       <Zap size={13} />
@@ -1185,7 +1189,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     {reference && (
                       <button
                         onClick={() => setEditing(reference)}
-                        className="text-indigo-400 hover:underline font-semibold inline-flex items-center gap-1"
+                        className="text-[var(--accent-light)] hover:underline font-semibold inline-flex items-center gap-1"
                       >
                         Revisar <ArrowUpRight size={12} />
                       </button>
@@ -1197,7 +1201,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <section className="dashboard-kpi p-5 flex flex-col justify-between">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
                     <span>Tempo médio assistido</span>
-                    <span className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-300 grid place-items-center">
+                    <span className="w-8 h-8 rounded-lg bg-indigo-500/15 text-[var(--accent-light)] grid place-items-center">
                       <TrendingUp size={16} />
                     </span>
                   </div>
@@ -1220,7 +1224,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     <span>Comparar retenção</span>
                     <button
                       onClick={() => setTab('tests')}
-                      className="text-indigo-400 hover:underline font-semibold inline-flex items-center gap-1"
+                      className="text-[var(--accent-light)] hover:underline font-semibold inline-flex items-center gap-1"
                     >
                       Ver testes <ArrowUpRight size={12} />
                     </button>
@@ -1243,7 +1247,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           / {state.weeklyGoal}
                         </span>
                       </strong>
-                      <span className="text-xs text-indigo-400 font-semibold">
+                      <span className="text-xs text-[var(--accent-light)] font-semibold">
                         {weeklyScheduled.length} posts
                       </span>
                     </div>
@@ -1263,18 +1267,11 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
               </div>
 
-              <div id="studio-audience" className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
-              <details className="pro-integrations"><summary>Conexão Instagram e TikTok · configurar ou conferir</summary><MetricoolLink /></details>
-              <Channels
-                preview={preview}
-                clips={state.clips}
-                onCuts={() => setTab('generator')}
-              />
               {/* SMART TRAFFIC SEPARATION BANNER */}
               {reference && reference.origin === 'Não separado' && (
                 <div className="p-4 sm:p-5 rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5">
-                    <span className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 grid place-items-center shrink-0 mt-0.5">
+                    <span className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-[var(--accent-light)] grid place-items-center shrink-0 mt-0.5">
                       <ShieldCheck size={20} />
                     </span>
                     <div>
@@ -1306,7 +1303,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <div className="p-5 sm:p-6 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h2 className="text-base font-bold text-white flex items-center gap-2">
-                        <BarChart3 size={18} className="text-indigo-400" />
+                        <BarChart3 size={18} className="text-[var(--accent-light)]" />
                         Desempenho dos Cortes Publicados
                       </h2>
                       <p className="text-xs text-slate-400 mt-1">
@@ -1320,7 +1317,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         className={cx(
                           'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                           chartMode === 'views'
-                            ? 'bg-[#1f263d] text-white'
+                            ? 'bg-[var(--panel-hover)] text-white'
                             : 'text-slate-400 hover:text-white'
                         )}
                       >
@@ -1331,7 +1328,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         className={cx(
                           'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                           chartMode === 'retention'
-                            ? 'bg-[#1f263d] text-white'
+                            ? 'bg-[var(--panel-hover)] text-white'
                             : 'text-slate-400 hover:text-white'
                         )}
                       >
@@ -1354,17 +1351,17 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         return (
                           <div
                             key={c.id}
-                            className="p-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[#161b2a] border border-[var(--line)] transition-all"
+                            className="p-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--panel-hover)] border border-[var(--line)] transition-all"
                           >
                             <div className="flex items-center justify-between gap-3">
                               <button
                                 onClick={() => setEditing(c)}
                                 className="flex items-center gap-2.5 text-left min-w-0 flex-1 group"
                               >
-                                <span className="w-6 h-6 rounded-md bg-[#1a2033] text-indigo-300 text-xs font-bold grid place-items-center shrink-0 tabular-nums">
+                                <span className="w-6 h-6 rounded-md bg-[#1a2033] text-[var(--accent-light)] text-xs font-bold grid place-items-center shrink-0 tabular-nums">
                                   0{i + 1}
                                 </span>
-                                <span className="text-sm font-semibold text-white group-hover:text-indigo-400 truncate transition-colors">
+                                <span className="text-sm font-semibold text-white group-hover:text-[var(--accent-light)] truncate transition-colors">
                                   {c.title}
                                 </span>
                               </button>
@@ -1372,7 +1369,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                               <div className="flex items-center gap-2.5 shrink-0">
                                 {c.assetId && (
                                   <a
-                                    className="text-indigo-400 underline text-xs"
+                                    className="text-[var(--accent-light)] underline text-xs"
                                     target="_blank"
                                     rel="noreferrer"
                                     href={`/api/generator/file?id=${c.assetId}`}
@@ -1425,7 +1422,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
                               <div className="flex items-center gap-3 tabular-nums">
                                 {c.avgWatch !== null && (
-                                  <span className="text-indigo-300 font-semibold">
+                                  <span className="text-[var(--accent-light)] font-semibold">
                                     Retenção: {fmt(c.avgWatch, 2)}s
                                   </span>
                                 )}
@@ -1448,7 +1445,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     <div className="p-5 sm:p-6">
                       <p className="text-xs text-slate-300 mb-4">
                         Comparação direta entre a <b>duração total do vídeo (s)</b> e o{' '}
-                        <b className="text-indigo-400">tempo médio assistido (s)</b>.
+                        <b className="text-[var(--accent-light)]">tempo médio assistido (s)</b>.
                       </p>
                       <div className="relative h-72 w-full">
                         <ResponsiveContainer width="100%" height="100%">
@@ -1514,7 +1511,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     <span>Métricas auditadas por rede.</span>
                     <button
                       onClick={() => setTab('content')}
-                      className="text-indigo-400 font-semibold hover:underline inline-flex items-center gap-1"
+                      className="text-[var(--accent-light)] font-semibold hover:underline inline-flex items-center gap-1"
                     >
                       Abrir biblioteca <ArrowUpRight size={13} />
                     </button>
@@ -1526,14 +1523,14 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <div>
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <span className="text-[11px] font-bold tracking-widest uppercase text-indigo-400 block mb-1">
+                        <span className="text-[11px] font-bold tracking-widest uppercase text-[var(--accent-light)] block mb-1">
                           LABORATÓRIO DE RETENÇÃO
                         </span>
                         <h2 className="text-xl font-extrabold text-white">
                           Ganhar o primeiro segundo.
                         </h2>
                       </div>
-                      <span className="w-11 h-11 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 grid place-items-center shrink-0">
+                      <span className="w-11 h-11 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-[var(--accent-light)] grid place-items-center shrink-0">
                         <Sparkles size={20} />
                       </span>
                     </div>
@@ -1559,11 +1556,11 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         <span className="text-xs text-slate-400 block">
                           Assistiram até o fim
                         </span>
-                        <strong className="text-2xl sm:text-3xl font-extrabold text-indigo-400 tabular-nums mt-1 block">
+                        <strong className="text-2xl sm:text-3xl font-extrabold text-[var(--accent-light)] tabular-nums mt-1 block">
                           {fmt(reference?.completion, 2)}
                           <span className="text-sm text-slate-400 ml-1">%</span>
                         </strong>
-                        <span className="text-[11px] text-indigo-300 mt-1 block">
+                        <span className="text-[11px] text-[var(--accent-light)] mt-1 block">
                           Compare após 24h e 72h
                         </span>
                       </div>
@@ -1618,10 +1615,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
                   <button
                     onClick={() => setTab('tests')}
-                    className="mt-6 w-full py-3 px-4 rounded-xl bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-bold text-white flex items-center justify-between transition-colors"
+                    className="mt-6 w-full py-3 px-4 rounded-xl bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] border border-[var(--line-strong)] text-xs font-bold text-white flex items-center justify-between transition-colors"
                   >
                     <span>Abrir laboratório de testes A/B</span>
-                    <ArrowUpRight size={15} className="text-indigo-400" />
+                    <ArrowUpRight size={15} className="text-[var(--accent-light)]" />
                   </button>
                 </section>
               </div>
@@ -1631,7 +1628,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                   <div>
                     <h2 className="text-base font-bold text-white flex items-center gap-2">
-                      <CalendarDays size={18} className="text-indigo-400" />
+                      <CalendarDays size={18} className="text-[var(--accent-light)]" />
                       Próximos cortes na fila
                     </h2>
                     <p className="text-xs text-slate-400 mt-1">
@@ -1640,7 +1637,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </div>
                   <button
                     onClick={() => setTab('calendar')}
-                    className="text-xs font-bold text-indigo-400 hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-bold text-[var(--accent-light)] hover:underline inline-flex items-center gap-1"
                   >
                     Ver agenda completa ({new Set(networkScheduled.map((c) => c.date)).size} dias){' '}
                     <ArrowUpRight size={14} />
@@ -1651,15 +1648,15 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   {groups.slice(0, 3).map((g) => (
                     <div
                       key={g[0].id}
-                      className="p-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[#161b2a] border border-[var(--line)] transition-all flex flex-col justify-between"
+                      className="p-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--panel-hover)] border border-[var(--line)] transition-all flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-center justify-between text-xs text-slate-300 mb-3">
                           <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                            <CalendarDays size={14} className="text-indigo-400" />
+                            <CalendarDays size={14} className="text-[var(--accent-light)]" />
                             {day(g[0].date)}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-bold tabular-nums">
+                          <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-[var(--accent-light)] font-bold tabular-nums">
                             {g[0].time} BRT
                           </span>
                         </div>
@@ -1696,6 +1693,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <Empty text="Sua agenda está livre. Registre o próximo corte." />
                 )}
               </section>
+              </div></details>
             </div>
           )}
 
@@ -1706,7 +1704,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
                     Biblioteca de Cortes
-                    <span className="px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/15 text-indigo-300 tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/15 text-[var(--accent-light)] tabular-nums">
                       {filtered.length}
                     </span>
                   </h2>
@@ -1722,7 +1720,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       className={cx(
                         'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                         contentView === 'cards'
-                          ? 'bg-[#1f263d] text-white'
+                          ? 'bg-[var(--panel-hover)] text-white'
                           : 'text-slate-400 hover:text-white'
                       )}
                     >
@@ -1733,7 +1731,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       className={cx(
                         'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                         contentView === 'table'
-                          ? 'bg-[#1f263d] text-white'
+                          ? 'bg-[var(--panel-hover)] text-white'
                           : 'text-slate-400 hover:text-white'
                       )}
                     >
@@ -1744,7 +1742,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       className={cx(
                         'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
                         contentView === 'kanban'
-                          ? 'bg-[#1f263d] text-white'
+                          ? 'bg-[var(--panel-hover)] text-white'
                           : 'text-slate-400 hover:text-white'
                       )}
                     >
@@ -1838,7 +1836,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         </div>
                         <button
                           onClick={() => setEditing(c)}
-                          className="text-sm font-bold text-white hover:text-indigo-400 text-left block leading-snug"
+                          className="text-sm font-bold text-white hover:text-[var(--accent-light)] text-left block leading-snug"
                         >
                           {c.title}
                         </button>
@@ -1897,7 +1895,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           <b className="text-white">{fmt(c.views)}</b>{' '}
                           <span className="text-slate-400">views</span>
                           {c.avgWatch !== null && (
-                            <span className="text-indigo-300 ml-2 font-semibold">
+                            <span className="text-[var(--accent-light)] ml-2 font-semibold">
                               · {fmt(c.avgWatch, 1)}s
                             </span>
                           )}
@@ -1905,7 +1903,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         <div className="flex items-center gap-1.5">
                           {c.assetId && (
                             <a
-                              className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 text-xs font-semibold"
+                              className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-[var(--accent-light)] text-xs font-semibold"
                               target="_blank"
                               rel="noreferrer"
                               href={`/api/generator/file?id=${c.assetId}`}
@@ -1916,7 +1914,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           <button
                             onClick={() => setEditing(c)}
                             aria-label={`Editar ${c.title} no ${c.platform}`}
-                            className="px-3 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-semibold text-white"
+                            className="px-3 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] border border-[var(--line-strong)] text-xs font-semibold text-white"
                           >
                             Editar
                           </button>
@@ -1951,7 +1949,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           <td className="py-4 pl-6 pr-4 max-w-xs">
                             <button
                               onClick={() => setEditing(c)}
-                              className="font-bold text-white hover:text-indigo-400 text-left block truncate max-w-full transition-colors"
+                              className="font-bold text-white hover:text-[var(--accent-light)] text-left block truncate max-w-full transition-colors"
                             >
                               {c.title}
                             </button>
@@ -2031,7 +2029,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           </td>
 
                           <td className="py-4 px-3 text-right tabular-nums whitespace-nowrap">
-                            <span className="font-semibold text-indigo-300">
+                            <span className="font-semibold text-[var(--accent-light)]">
                               {c.avgWatch === null ? '—' : `${fmt(c.avgWatch, 2)}s`}
                             </span>
                             <span className="block text-[11px] text-slate-400">
@@ -2047,7 +2045,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                             <div className="inline-flex items-center gap-1.5">
                               {c.assetId && (
                                 <a
-                                  className="text-indigo-400 underline"
+                                  className="text-[var(--accent-light)] underline"
                                   target="_blank"
                                   rel="noreferrer"
                                   href={`/api/generator/file?id=${c.assetId}`}
@@ -2061,7 +2059,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                   target="_blank"
                                   rel="noreferrer"
                                   title="Abrir publicação"
-                                  className="p-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-slate-300 hover:text-white transition-colors"
+                                  className="p-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] text-slate-300 hover:text-white transition-colors"
                                 >
                                   <ExternalLink size={14} />
                                 </a>
@@ -2069,7 +2067,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                               <button
                                 onClick={() => setEditing(c)}
                                 aria-label={`Editar ${c.title} no ${c.platform}`}
-                                className="px-3 py-1.5 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-semibold text-white transition-colors"
+                                className="px-3 py-1.5 rounded-lg bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] border border-[var(--line-strong)] text-xs font-semibold text-white transition-colors"
                               >
                                 Editar
                               </button>
@@ -2127,7 +2125,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                   </div>
                                   <button
                                     onClick={() => setEditing(c)}
-                                    className="text-xs font-bold text-white hover:text-indigo-400 text-left block leading-snug"
+                                    className="text-xs font-bold text-white hover:text-[var(--accent-light)] text-left block leading-snug"
                                   >
                                     {c.title}
                                   </button>
@@ -2157,7 +2155,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                           `"${c.title}" movido para ${nextStatus}.`
                                         )
                                       }
-                                      className="w-full mt-1 py-1.5 px-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-[11px] font-semibold text-indigo-300 flex items-center justify-center gap-1 transition-colors"
+                                      className="w-full mt-1 py-1.5 px-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] text-[11px] font-semibold text-[var(--accent-light)] flex items-center justify-center gap-1 transition-colors"
                                     >
                                       Mover para {nextStatus} <ChevronRight size={12} />
                                     </button>
@@ -2189,7 +2187,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             <div className="studio-calendar space-y-5">
               <div className="p-4 sm:p-5 rounded-2xl bg-[var(--panel)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 grid place-items-center">
+                  <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-[var(--accent-light)] grid place-items-center">
                     <CalendarDays size={20} />
                   </span>
                   <div>
@@ -2223,7 +2221,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       <div>
                         <div className="px-5 py-4 bg-[var(--bg-elevated)] border-b border-[var(--line)] flex items-center justify-between">
                           <div>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 block capitalize">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-light)] block capitalize">
                               {when(g[0].date)}
                             </span>
                             <strong className="text-lg font-extrabold text-white">
@@ -2231,7 +2229,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                             </strong>
                           </div>
                           <div className="text-right">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--panel)] border border-[var(--line-strong)] text-xs font-bold text-indigo-300 tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--panel)] border border-[var(--line-strong)] text-xs font-bold text-[var(--accent-light)] tabular-nums">
                               <Clock3 size={13} /> {g[0].time} BRT
                             </span>
                             <span className="block text-[11px] text-slate-400 mt-1 tabular-nums">
@@ -2286,7 +2284,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                 </button>
                                 <button
                                   onClick={() => setEditing(c)}
-                                  className="px-2.5 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-xs font-semibold text-white transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] text-xs font-semibold text-white transition-colors"
                                 >
                                   Métricas
                                 </button>
@@ -2311,7 +2309,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <section className="rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] p-6 relative overflow-hidden flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-[var(--accent-light)] text-xs font-bold uppercase tracking-wider">
                         Experimento 01 · Plano de teste
                       </span>
                       <span className="text-3xl font-black text-indigo-500/25 tabular-nums">
@@ -2334,7 +2332,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       </div>
                       <div>
                         <span className="text-slate-400 block">Métrica-chave</span>
-                        <b className="text-indigo-300 mt-1 block">
+                        <b className="text-[var(--accent-light)] mt-1 block">
                           Conclusão (%) + Seguidores / 1k views
                         </b>
                       </div>
@@ -2412,7 +2410,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       }
                       className="secondary"
                     >
-                      <Plus size={15} className="text-indigo-400" /> Registrar ideia para o Teste 02
+                      <Plus size={15} className="text-[var(--accent-light)]" /> Registrar ideia para o Teste 02
                     </button>
                   </div>
                 </section>
@@ -2461,7 +2459,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                             <td className="py-4 pl-6 pr-4">
                               <button
                                 onClick={() => setEditing(c)}
-                                className="font-bold text-white hover:text-indigo-400 text-left block"
+                                className="font-bold text-white hover:text-[var(--accent-light)] text-left block"
                               >
                                 {c.title}
                               </button>
@@ -2481,7 +2479,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                             <td className="py-4 px-3 text-right tabular-nums">
                               {conv === null ? '—' : fmt(conv * 10, 2)}
                             </td>
-                            <td className="py-4 pl-3 pr-6 text-right tabular-nums font-semibold text-indigo-300">
+                            <td className="py-4 pl-3 pr-6 text-right tabular-nums font-semibold text-[var(--accent-light)]">
                               {ratio === null ? '—' : `${fmt(ratio, 1)}%`}
                             </td>
                           </tr>
@@ -2571,7 +2569,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
       </main>
 
       {mobileMenuOpen && <MobileSheet title="Seu estúdio" onClose={() => setMobileMenuOpen(false)}><div className="mobile-studio-menu"><div className="mobile-menu-navigation"><button onClick={() => {setTab('calendar');setMobileMenuOpen(false)}}><CalendarDays size={20}/><span>Agenda<small>Planeje suas publicações</small></span><ChevronRight size={17}/></button><button onClick={() => {setTab('tests');setMobileMenuOpen(false)}}><FlaskConical size={20}/><span>Experimentos<small>Compare ideias e retenção</small></span><ChevronRight size={17}/></button></div><section><h3>Aparência</h3><div className="mobile-menu-themes">{THEMES.map(t => <button key={t.id} aria-pressed={theme===t.id} onClick={() => selectTheme(t.id)}><i style={{background:t.dot}}/>{t.label.split(' ')[0]}{theme===t.id&&<Check size={14}/>}</button>)}</div></section><section><h3>Visualização</h3><div className="mobile-menu-layouts"><button aria-pressed={!mobileMode} onClick={() => selectLayout(false)}><Monitor size={17}/> PC</button><button aria-pressed={mobileMode} onClick={() => selectLayout(true)}><Smartphone size={17}/> Mobile</button></div></section>{!preview&&<button className="mobile-menu-logout" onClick={async () => {try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok)throw Error();window.location.assign('/')}catch{setError('Não foi possível encerrar a sessão.');setMobileMenuOpen(false)}}}><LogOut size={17}/> Sair da conta</button>}</div></MobileSheet>}
-      {commandOpen && <StudioCommand onClose={() => setCommandOpen(false)} onNavigate={setTab} onSearch={query => {setSearch(query);setOrigin('Todas');setStatus('Todos');setNetwork('Todas');setTab('content')}}/>}
+      {commandOpen && <StudioCommand onNew={() => newClip()} onClose={() => setCommandOpen(false)} onNavigate={setTab} onSearch={query => {setSearch(query);setOrigin('Todas');setStatus('Todos');setNetwork('Todas');setTab('content')}}/>}
       {/* SLIDE-OVER EDITOR DRAWER */}
       {editing && (
         <Editor
@@ -2593,7 +2591,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             aria-labelledby="import-title"
             className="w-full max-w-md rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] p-6 shadow-2xl space-y-4"
           >
-            <div className="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-300 grid place-items-center">
+            <div className="w-11 h-11 rounded-xl bg-indigo-500/15 text-[var(--accent-light)] grid place-items-center">
               <ArrowUpFromLine size={22} />
             </div>
             {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -2629,7 +2627,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 function Empty({ text }: { text: string }) {
   return (
     <div className="py-12 px-6 text-center flex flex-col items-center justify-center gap-2.5 text-slate-400">
-      <Clapperboard size={28} className="text-indigo-400/70" />
+      <Clapperboard size={28} className="text-[var(--accent-light)]/70" />
       <p className="text-xs">{text}</p>
     </div>
   );
@@ -2725,7 +2723,7 @@ function Editor({
       >
         <header className="px-6 py-5 border-b border-[var(--line)] flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400 block">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-light)] block">
               CONTROLE DE CONTEÚDO
             </span>
             <h2 id="edit-title" className="text-lg font-extrabold text-white mt-0.5">
@@ -2737,20 +2735,20 @@ function Editor({
             onClick={onClose}
             disabled={busy}
             aria-label="Fechar edição"
-            className="w-9 h-9 rounded-xl bg-[var(--panel-hover)] hover:bg-[#1f263d] grid place-items-center text-slate-300 hover:text-white"
+            className="w-9 h-9 rounded-xl bg-[var(--panel-hover)] hover:bg-[var(--panel-hover)] grid place-items-center text-slate-300 hover:text-white"
           >
             <X size={18} />
           </button>
         </header>
 
-        <div className="px-6 pt-3 bg-[#090b10] border-b border-[var(--line)] flex gap-2">
+        <div className="px-6 pt-3 bg-[var(--bg-elevated)] border-b border-[var(--line)] flex gap-2">
           <button
             type="button"
             onClick={() => setEditorTab('plan')}
             className={cx(
               'px-4 py-2.5 text-xs font-bold border-b-2 transition-colors',
               editorTab === 'plan'
-                ? 'border-indigo-400 text-indigo-300'
+                ? 'border-indigo-400 text-[var(--accent-light)]'
                 : 'border-transparent text-slate-400 hover:text-white'
             )}
           >
@@ -2762,7 +2760,7 @@ function Editor({
             className={cx(
               'px-4 py-2.5 text-xs font-bold border-b-2 transition-colors',
               editorTab === 'metrics'
-                ? 'border-indigo-400 text-indigo-300'
+                ? 'border-indigo-400 text-[var(--accent-light)]'
                 : 'border-transparent text-slate-400 hover:text-white'
             )}
           >
@@ -2927,7 +2925,7 @@ function Editor({
 
               {c.assetId && (
                 <a
-                  className="text-indigo-400 underline text-xs block"
+                  className="text-[var(--accent-light)] underline text-xs block"
                   target="_blank"
                   rel="noreferrer"
                   href={`/api/generator/file?id=${c.assetId}`}
@@ -2940,7 +2938,7 @@ function Editor({
                   href={c.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-light)] hover:underline"
                 >
                   Abrir publicação em nova guia <ExternalLink size={13} />
                 </a>
@@ -3007,7 +3005,7 @@ function Editor({
           )}
         </div>
 
-        <footer className="px-6 py-4 border-t border-[var(--line)] bg-[#090b10] flex items-center justify-between gap-3">
+        <footer className="px-6 py-4 border-t border-[var(--line)] bg-[var(--bg-elevated)] flex items-center justify-between gap-3">
           {!confirmDelete ? (
             <button
               type="button"

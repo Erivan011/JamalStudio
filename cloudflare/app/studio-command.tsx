@@ -1,16 +1,18 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Search,ArrowUpRight,Clapperboard,LayoutDashboard,Table2,CalendarDays,FlaskConical,X} from 'lucide-react';
+import {Search,ArrowUpRight,Clapperboard,LayoutDashboard,Table2,CalendarDays,FlaskConical,X,Plus} from 'lucide-react';
 type Tab='overview'|'generator'|'content'|'calendar'|'audience'|'tests';
+type Target=Tab|'new';
 const destinations=[
- {id:'overview' as Tab,label:'Visão geral',description:'Produção e resultados',icon:LayoutDashboard},
+ {id:'new' as Target,label:'Novo conteúdo',description:'Registrar uma ideia ou publicação',icon:Plus},
+ {id:'overview' as Tab,label:'Meu estúdio',description:'Produção e resultados',icon:LayoutDashboard},
  {id:'generator' as Tab,label:'Estúdio de cortes',description:'Analisar lives e revisar clipes',icon:Clapperboard},
  {id:'content' as Tab,label:'Biblioteca',description:'Vídeos, cartões e quadro de produção',icon:Table2},
  {id:'calendar' as Tab,label:'Agenda',description:'Planejar as próximas publicações',icon:CalendarDays},
  {id:'audience' as Tab,label:'Audiência e resultados',description:'Seguidores, visualizações e fontes',icon:LayoutDashboard},
  {id:'tests' as Tab,label:'Experimentos',description:'Comparar ideias e retenção',icon:FlaskConical},
 ];
-export default function StudioCommand({onClose,onNavigate,onSearch}:{onClose:()=>void;onNavigate:(tab:Tab)=>void;onSearch:(query:string)=>void}){
+export default function StudioCommand({onClose,onNavigate,onSearch,onNew}:{onClose:()=>void;onNavigate:(tab:Tab)=>void;onSearch:(query:string)=>void;onNew:()=>void}){
  const [query,setQuery]=useState(''),[active,setActive]=useState(0);
  const dialog=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -21,7 +23,7 @@ export default function StudioCommand({onClose,onNavigate,onSearch}:{onClose:()=
   document.body.style.overflow='hidden';input.current?.focus();
   return()=>{document.body.style.overflow=overflow;previous?.focus()};
  },[]);
- function choose(index:number){if(hasSearch&&index===items.length)onSearch(query.trim());else if(items[index])onNavigate(items[index].id);onClose()}
+ function choose(index:number){if(hasSearch&&index===items.length)onSearch(query.trim());else if(items[index]?.id==='new')onNew();else if(items[index])onNavigate(items[index].id as Tab);onClose()}
  return createPortal(<div className="studio-command-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <div className="studio-command-dialog" role="dialog" aria-modal="true" aria-labelledby="studio-command-title" ref={dialog}
    onKeyDown={e=>{

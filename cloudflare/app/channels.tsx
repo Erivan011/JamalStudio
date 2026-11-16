@@ -24,7 +24,7 @@ export default function Channels({preview,clips,onCuts}:{preview:boolean;clips:C
  const historical=records.some(r=>r.historical),followerPartial=summary.followerSources<displayed.length;
  const dates=(value:string|null|undefined)=>value?new Date(value).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'não informada';
  return <section className="audience-hub" aria-label="Central dos canais">
-  <header className="audience-header"><div><span className="studio-eyebrow">AUDIÊNCIA & DISTRIBUIÇÃO</span><h2>Os números por trás dos seus vídeos.</h2><p>Seguidores e visualizações com origem e data visíveis.</p></div><button className="secondary" disabled={preview||busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{busy?'Conferindo…':'Atualizar painel'}</button></header>
+  <header className="audience-header"><div><span className="studio-eyebrow">SEGUIDORES & VISUALIZAÇÕES</span><h2>Visão por rede</h2><p>Seguidores e visualizações com origem e data visíveis.</p></div><button className="secondary" disabled={preview||busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{busy?'Conferindo…':'Atualizar painel'}</button></header>
   <div className="audience-tabs" role="group" aria-label="Rede das métricas">{['Todas',...networks].map(n=><button key={n} aria-pressed={network===n} onClick={()=>setNetwork(n)}>{n}</button>)}</div>
   {error&&<p role="alert" className="generator-alert">{error} Os últimos registros recebidos continuam disponíveis.</p>}
   {historical&&<p className="audience-caution">Há dados históricos nesta seleção: a consulta mais recente não confirmou uma atualização. As datas abaixo identificam a última evidência válida.</p>}

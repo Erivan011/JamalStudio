@@ -5,6 +5,7 @@ export const timecode=(seconds:number)=>{const value=Math.max(0,Math.floor(Numbe
 export default function ClipReview({asset,previous,next}:{asset:Asset;previous?:()=>void;next?:()=>void}){
  const video=useRef<HTMLVideoElement>(null);
  const [position,setPosition]=useState(0),[duration,setDuration]=useState(asset.duration),[playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[speed,setSpeed]=useState(1),[loop,setLoop]=useState(false);
+ useEffect(()=>{const media=video.current;return()=>media?.pause()},[asset.id]);
  useEffect(()=>{setPosition(0);setDuration(asset.duration);setPlaying(false);setReady(false);setError('')},[asset.id,asset.duration]);
  useEffect(()=>{if(video.current)video.current.playbackRate=speed},[speed,asset.id]);
  function seek(target:number){if(!ready||!video.current)return;video.current.currentTime=Math.max(0,Math.min(duration,target));setPosition(video.current.currentTime)}
