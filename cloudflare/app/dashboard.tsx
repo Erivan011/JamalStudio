@@ -26,6 +26,7 @@ import {
   Search,
   ShieldCheck,
   Smartphone,
+  Monitor,
   Sparkles,
   Table2,
   Target,
@@ -59,6 +60,7 @@ import { seed } from '@/lib/seed';
 import Generator from './generator';
 import Channels from './channels';
 import MetricoolLink from './metricool-link';
+import StudioCommand from './studio-command';
 import { watchAverage, durationSummary, weekBounds } from '@/lib/insights';
 
 type Tab = 'overview' | 'generator' | 'content' | 'calendar' | 'tests';
@@ -190,10 +192,11 @@ export default function Dashboard({ preview }: { preview: boolean }) {
   const [state, setState] = useState<State>(seed);
   const [revision, setRevision] = useState(0);
   const [tab, setTab] = useState<Tab>('overview');
-  const [contentView, setContentView] = useState<ContentView>('table');
+  const [contentView, setContentView] = useState<ContentView>('cards');
   const [chartMode, setChartMode] = useState<ChartMode>('views');
   const [theme, setTheme] = useState<ThemeId>('indigo');
   const [mobileMode, setMobileMode] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [loading, setLoading] = useState(!preview);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -224,6 +227,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         setTheme(savedTheme);
         document.documentElement.setAttribute('data-theme', savedTheme);
       }
+      setMobileMode(localStorage.getItem('jamal_layout') === 'mobile');
       if (window.innerWidth < 768) {
         setContentView('cards');
       }
@@ -238,13 +242,25 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     } catch {}
   }
 
-  function toggleMobileMode() {
-    setMobileMode((prev) => {
-      const next = !prev;
-      if (next && contentView === 'table') setContentView('cards');
-      return next;
-    });
+  function selectLayout(compact: boolean) {
+    setMobileMode(compact);
+    if (compact && contentView === 'table') setContentView('cards');
+    try { localStorage.setItem('jamal_layout', compact ? 'mobile' : 'pc'); } catch {}
   }
+
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (!editing && !imported && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault(); setCommandOpen(open => !open);
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [editing, imported]);
+
+  useEffect(() => {
+    document.querySelector('.dashboard-main')?.scrollIntoView({block: 'start'});
+  }, [tab]);
 
   async function reload() {
     if (preview) {
@@ -743,7 +759,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             <button
               onClick={() => newClip()}
               disabled={loading || busy}
-              className="primary !py-2 !px-3 !text-xs"
+              className="studio-mobile-create primary !py-2 !px-3 !text-xs"
             >
               <Plus size={14} /> Novo
             </button>
@@ -945,52 +961,16 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {/* Palette Selector */}
-            <div
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#121622] border border-[#22283c]"
-              role="group"
-              aria-label="Escolher paleta de cores"
-            >
-              <Palette size={13} className="text-slate-400 ml-1.5 mr-0.5 hidden sm:inline" />
-              {THEMES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => selectTheme(t.id)}
-                  title={`Paleta ${t.label}`}
-                  className={cx(
-                    'flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all',
-                    theme === t.id
-                      ? 'bg-[#1f263d] text-white border border-white/15'
-                      : 'text-slate-400 hover:text-white'
-                  )}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: t.dot }}
-                  />
-                  <span className="hidden md:inline">{t.label.split(' ')[0]}</span>
-                </button>
-              ))}
-            </div>
+            <details className="studio-theme-menu" onKeyDown={event => {if(event.key === 'Escape'){event.currentTarget.open = false;event.currentTarget.querySelector('summary')?.focus()}}}>
+              <summary aria-label="Escolher tema" title="Escolher tema"><Palette size={15}/><span>Tema</span></summary>
+              <div className="studio-theme-options" role="group" aria-label="Escolher paleta de cores">{THEMES.map(t => <button key={t.id} type="button" title={`Paleta ${t.label}`} aria-pressed={theme === t.id} onClick={() => {selectTheme(t.id);const menu = document.querySelector<HTMLDetailsElement>('.studio-theme-menu');if(menu){menu.open=false;menu.querySelector('summary')?.focus()}}}><span style={{backgroundColor:t.dot}}/>{t.label}{theme === t.id && <Check size={13}/>}</button>)}</div>
+            </details>
 
-            {/* Mobile Mode Toggle */}
-            <button
-              type="button"
-              onClick={toggleMobileMode}
-              title="Alternar Modo Mobile / Compacto"
-              className={cx(
-                'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all',
-                mobileMode
-                  ? 'bg-indigo-500/20 text-white border-indigo-400'
-                  : 'bg-[#121622] text-slate-300 border-[#22283c] hover:text-white'
-              )}
-            >
-              <Smartphone size={14} />
-              <span className="hidden sm:inline">
-                {mobileMode ? 'Modo Mobile Ativo' : 'Modo Mobile'}
-              </span>
-            </button>
+            <div className="studio-view-modes" role="group" aria-label="Modo de visualização">
+              <button type="button" aria-label="Layout PC" aria-pressed={!mobileMode} title="Layout PC" onClick={() => selectLayout(false)}><Monitor size={15}/><span>PC</span></button>
+              <button type="button" aria-label="Layout mobile" aria-pressed={mobileMode} title="Layout mobile" onClick={() => selectLayout(true)}><Smartphone size={15}/><span>Mobile</span></button>
+            </div>
+            <button className="studio-command-trigger" onClick={() => setCommandOpen(true)} aria-label="Buscar no estúdio"><Search size={15}/><span>Buscar</span><kbd>⌘ / Ctrl K</kbd></button>
 
             <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-[#121622] border border-[#22283c] px-3 py-1.5 rounded-full">
               <Clock3 size={13} className="text-indigo-400" />
@@ -1023,7 +1003,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     alert('Não foi possível encerrar a sessão.');
                   }
                 }}
-                className="lg:hidden secondary !py-1.5 !px-2.5 !text-xs"
+                className="studio-mobile-logout secondary !py-1.5 !px-2.5 !text-xs"
               >
                 Sair
               </button>
@@ -1033,7 +1013,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
         <div className="dashboard-content mx-auto p-4 sm:p-8 space-y-6">
           {/* Hero Row */}
-          <div className="dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className={cx("dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4", tab === "overview" && "studio-masthead")}>
             <div>
               <div className="studio-eyebrow"><span /> JAMAL / CREATOR STUDIO</div>
               <h1 className="dashboard-title font-extrabold tracking-tight text-white">
@@ -1060,11 +1040,12 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </p>
             </div>
 
+            {tab === 'overview' && <div className="studio-reel" aria-hidden="true"><div className="studio-reel-frame"><span>JAMAL ORIGINALS</span><Clapperboard size={42} strokeWidth={1.2}/><b>PLAY. CREATE.<br/>REPEAT.</b><small>LIVE → CLIP → POST</small></div></div>}
             {tab === 'generator' && <div className="studio-hero-mark" aria-hidden="true"><Clapperboard size={64} strokeWidth={1} /><span>CAPTURE THE MOMENT</span></div>}
             {/* Global Network Segmented Filter */}
             {tab !== 'generator' && (
               <div
-                className="inline-flex p-1 rounded-xl bg-[#0d1018] border border-[#22283c] self-start"
+                className="studio-network-filter inline-flex p-1 rounded-xl bg-[#0d1018] border border-[#22283c] self-start"
                 role="group"
                 aria-label="Filtrar rede"
               >
@@ -1118,7 +1099,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {notice && (
             <div
               role="status"
-              className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#121622] border border-indigo-500/50 text-white text-xs font-semibold shadow-2xl"
+              className="studio-toast fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#121622] border border-indigo-500/50 text-white text-xs font-semibold shadow-2xl"
             >
               <Check size={16} className="text-emerald-400" />
               <span>{notice}</span>
@@ -1160,13 +1141,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <ArrowUpRight size={18} />
                 </button>
               </section>
-              <div className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
-              <MetricoolLink />
-              <Channels
-                preview={preview}
-                clips={state.clips}
-                onCuts={() => setTab('generator')}
-              />
+              <div className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
               {/* 4 KPI CARDS */}
               <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {/* KPI 1 */}
@@ -1215,7 +1190,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </div>
                   <div className="my-3">
                     <strong className="text-3xl font-extrabold text-white tabular-nums tracking-tight block">
-                      {fmt(measure.unseparated + measure.paid)}
+                      {filtered.some(c => c.status === 'Publicado' && c.views !== null && c.origin !== 'Orgânico') ? fmt(measure.unseparated + measure.paid) : '—'}
                     </strong>
                     <span className="text-xs text-slate-400 mt-1 block">
                       Isoladas para não inflar o cálculo orgânico
@@ -1250,11 +1225,11 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           : '—'}
                       </strong>
                       <span className="text-xs text-emerald-400 font-semibold">
-                        Ponderado
+                        {avgWatchOverall !== null ? 'Ponderado' : ''}
                       </span>
                     </div>
                     <span className="text-xs text-slate-400 mt-1 block">
-                      Seguidores atribuídos: <b className="text-white">{fmt(measure.followers)}</b>
+                      Seguidores atribuídos: <b className="text-white">{filtered.some(c => c.status === 'Publicado' && c.views !== null && c.followers !== null) ? fmt(measure.followers) : '—'}</b>
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-[#22283c]">
@@ -1304,6 +1279,13 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
               </div>
 
+              <div className="studio-section-heading"><div><span className="studio-eyebrow">DISTRIBUIÇÃO & ALCANCE</span><h2>Seu ecossistema</h2></div><span>Conexões e resultados por canal</span></div>
+              <MetricoolLink />
+              <Channels
+                preview={preview}
+                clips={state.clips}
+                onCuts={() => setTab('generator')}
+              />
               {/* SMART TRAFFIC SEPARATION BANNER */}
               {reference && reference.origin === 'Não separado' && (
                 <div className="p-4 sm:p-5 rounded-2xl bg-[#121622] border border-[#2f3854] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -1735,7 +1717,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
           {/* TAB 2: CONTENT LIBRARY (MOBILE CARDS + TABLE + KANBAN) */}
           {tab === 'content' && (
-            <section className="rounded-2xl bg-[#121622] border border-[#22283c] overflow-hidden">
+            <section className="studio-library rounded-2xl bg-[#121622] border border-[#22283c] overflow-hidden" aria-busy={loading}>
               <div className="p-5 sm:p-6 border-b border-[#22283c] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -1745,7 +1727,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     </span>
                   </h2>
                   <p className="text-xs text-slate-400 mt-1">
-                    Alterne entre Cartões Mobile, Tabela Completa ou Quadro Kanban.
+                    Sua produção, do primeiro rascunho ao vídeo publicado.
                   </p>
                 </div>
 
@@ -1792,8 +1774,11 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </div>
               </div>
 
+              <div className="studio-library-stages" role="group" aria-label="Etapas da produção">
+                {(['Todos', ...statuses] as const).map(stage => <button key={stage} aria-pressed={status === stage} onClick={() => setStatus(stage)}><span>{stage === 'Todos' ? 'Todos os vídeos' : stage}</span><b>{loading ? '—' : state.clips.filter(c => (network === 'Todas' || c.platform === network) && (stage === 'Todos' || c.status === stage)).length}</b></button>)}
+              </div>
               {/* Filter Bar */}
-              <div className="p-4 sm:px-6 bg-[#0d1018] border-b border-[#22283c] grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="studio-library-filters p-4 sm:px-6 bg-[#0d1018] border-b border-[#22283c] grid grid-cols-1 md:grid-cols-12 gap-3">
                 <label className="md:col-span-6 flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#121622] border border-[#2f3854] focus-within:border-indigo-400">
                   <Search size={15} className="text-slate-400" />
                   <input
@@ -1848,14 +1833,16 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </div>
               </div>
 
+              {!loading && !filtered.length && <div className="studio-empty-state"><span className="studio-empty-art"><Clapperboard size={34} strokeWidth={1.3}/></span><span className="studio-eyebrow">SUA PRÓXIMA CRIAÇÃO COMEÇA AQUI</span><h3>{state.clips.length ? 'Nenhum vídeo com esses filtros' : 'Uma biblioteca cheia de possibilidades'}</h3><p>{state.clips.length ? 'Experimente outra busca ou limpe os filtros para reencontrar seus conteúdos.' : 'Traga uma live para o estúdio ou registre uma ideia. Seus vídeos ficam organizados em cada etapa da produção.'}</p><div>{state.clips.length ? <button className="secondary" onClick={() => {setSearch('');setOrigin('Todas');setStatus('Todos');setNetwork('Todas')}}><RefreshCw size={15}/> Limpar filtros</button> : <><button className="primary" onClick={() => setTab('generator')}><Clapperboard size={16}/> Abrir estúdio</button><button className="secondary" onClick={() => newClip()}><Plus size={16}/> Registrar ideia</button></>}</div></div>}
               {/* MOBILE-FRIENDLY CARDS VIEW */}
               {contentView === 'cards' && (
-                <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="studio-library-cards p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {filtered.map((c) => (
                     <article
                       key={c.id}
                       className="p-4 rounded-2xl bg-[#0d1018] border border-[#22283c] hover:border-[#2f3854] flex flex-col justify-between gap-3 transition-all"
                     >
+                      <div className="studio-card-cover" data-status={c.status}><Clapperboard size={32} strokeWidth={1}/><span>{c.platform}</span><b>{c.status}</b></div>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <NetworkBadge name={c.platform} />
@@ -2214,7 +2201,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
           {/* TAB 3: CALENDAR / WEEKLY TIMELINE */}
           {tab === 'calendar' && (
-            <div className="space-y-5">
+            <div className="studio-calendar space-y-5">
               <div className="p-4 sm:p-5 rounded-2xl bg-[#121622] border border-[#22283c] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 grid place-items-center">
@@ -2327,7 +2314,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
 
               {!groups.length && (
-                <Empty text="Registre um conteúdo agendado para preencher o calendário da semana." />
+                <div className="studio-empty-state"><span className="studio-empty-art"><CalendarDays size={34} strokeWidth={1.3}/></span><h3>Espaço para o seu próximo destaque</h3><p>Defina o dia e a hora de um conteúdo para visualizar sua agenda. O painel organiza o planejamento; a publicação é feita por você na rede.</p><button className="primary" onClick={() => newClip('')}><Plus size={16}/> Planejar conteúdo</button></div>
               )}
             </div>
           )}
@@ -2598,6 +2585,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         </div>
       </main>
 
+      {commandOpen && <StudioCommand onClose={() => setCommandOpen(false)} onNavigate={setTab} onSearch={query => {setSearch(query);setOrigin('Todas');setStatus('Todos');setNetwork('Todas');setTab('content')}}/>}
       {/* SLIDE-OVER EDITOR DRAWER */}
       {editing && (
         <Editor
@@ -2612,7 +2600,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
       {/* IMPORT CONFIRMATION MODAL */}
       {imported && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="studio-editor-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             role="dialog"
             aria-modal="true"
@@ -2683,13 +2671,30 @@ function Editor({
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
     first.current?.focus();
     const old = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busyRef.current) { event.preventDefault(); onClose(); }
+      if (event.key === 'Tab') {
+        const nodes = form.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]');
+        if (!nodes?.length) return;
+        const start = nodes[0], end = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === start) { event.preventDefault(); end.focus(); }
+        else if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); start.focus(); }
+      }
+    };
+    document.addEventListener('keydown', keyboard);
     return () => {
+      document.removeEventListener('keydown', keyboard);
       document.body.style.overflow = old;
+      previous?.focus();
     };
   }, []);
 
@@ -2710,12 +2715,13 @@ function Editor({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
+      className="studio-editor-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
       <form
+        ref={form}
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-title"
