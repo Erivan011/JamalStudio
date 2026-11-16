@@ -35,8 +35,29 @@ await test('independent private dashboard, OAuth and collection',async t=>{try{
  await t.test('immediate repeated manual sync is rate limited',async()=>assert.equal((await signed('/api/metricool/sync','POST')).status,429));
  await t.test('expired access is refreshed without another user login',async()=>{const row=await db.prepare("SELECT payload FROM metricool_private WHERE id='tokens'").first();const [iv,ciphertext]=row.payload.split('.').map(v=>Buffer.from(v,'base64url')),key=Buffer.alloc(32,0x11),cipherBody=ciphertext.subarray(0,-16),tag=ciphertext.subarray(-16),dec=createDecipheriv('aes-256-gcm',key,iv);dec.setAuthTag(tag);const data=JSON.parse(Buffer.concat([dec.update(cipherBody),dec.final()]).toString());data.expires_at=0;const nextIv=randomBytes(12),enc=createCipheriv('aes-256-gcm',key,nextIv),encrypted=Buffer.concat([enc.update(JSON.stringify(data)),enc.final(),enc.getAuthTag()]);await db.prepare("UPDATE metricool_private SET payload=? WHERE id='tokens'").bind(nextIv.toString('base64url')+'.'+encrypted.toString('base64url')).run();await db.prepare('UPDATE metricool_status SET last_attempt=NULL,lease_until=0 WHERE id=1').run();const r=await signed('/api/metricool/sync','POST');assert.equal((await r.json()).ok,true);assert.equal(refreshes,1)});
  await t.test('private clip is protected',async()=>assert.equal((await call('/api/generator/file?id=00000000-0000-4000-8000-000000000001')).status,401));
+ await t.test('successful channel evidence and daily observations are retained',async()=>{
+  const d=await (await signed('/api/channels')).json();
+  assert.equal(d.lastGood.find(s=>s.network==='Instagram').followers,6);
+  const day=d.history.find(s=>s.network==='Instagram');assert.equal(day.followers,6);assert.equal(day.views,1307);assert.equal(day.measuredPosts,1);
+ });
+ await t.test('failed collection does not erase the last valid channel evidence',async()=>{
+  const payload={network:'Instagram',status:'error',source:'Fixture',checkedAt:new Date(Date.now()+1000).toISOString(),sourceAsOf:null,message:'Provider unavailable',followers:null,gained:null,lost:null,posts:[]};
+  const r=await call('/api/channels/collect','POST',payload,{Authorization:'Bearer '+'22'.repeat(32)});assert.equal(r.status,200);
+  const d=await (await signed('/api/channels')).json();assert.equal(d.snapshots.find(s=>s.network==='Instagram').status,'error');assert.equal(d.lastGood.find(s=>s.network==='Instagram').followers,6);assert.equal(d.history.find(s=>s.network==='Instagram').followers,6);
+ });
+ await t.test('older observations cannot replace newer valid evidence or daily values',async()=>{
+  const payload={network:'Instagram',status:'available',source:'Old fixture',checkedAt:new Date(Date.now()-60000).toISOString(),sourceAsOf:null,message:'Old value',followers:99,gained:null,lost:null,posts:[]};
+  assert.equal((await call('/api/channels/collect','POST',payload,{Authorization:'Bearer '+'22'.repeat(32)})).status,200);
+  const d=await (await signed('/api/channels')).json();assert.equal(d.snapshots.find(s=>s.network==='Instagram').status,'error');assert.equal(d.lastGood.find(s=>s.network==='Instagram').followers,6);assert.equal(d.history.find(s=>s.network==='Instagram').followers,6);
+ });
+ await t.test('confirmed zero followers remains zero and missing views stays null',async()=>{
+  const payload={network:'Twitch',status:'available',source:'Fixture',checkedAt:new Date().toISOString(),sourceAsOf:null,message:'Zero is measured',followers:0,gained:null,lost:null,posts:[]};
+  assert.equal((await call('/api/channels/collect','POST',payload,{Authorization:'Bearer '+'22'.repeat(32)})).status,200);
+  const d=await (await signed('/api/channels')).json();assert.equal(d.lastGood.find(s=>s.network==='Twitch').followers,0);assert.equal(d.history.find(s=>s.network==='Twitch').views,null);
+ });
  await t.test('collector rejects wrong credentials',async()=>assert.equal((await call('/api/channels/collect','POST',{}, {Authorization:'Bearer '+'00'.repeat(32)})).status,401));
  await t.test('disconnect stops cloud collection',async()=>{assert.equal((await signed('/api/metricool/disconnect','POST')).status,200);assert.equal((await (await signed('/api/metricool/status')).json()).connected,false)});
  await t.test('logout revokes the server-side session',async()=>{assert.equal((await signed('/api/auth/logout','POST')).status,200);assert.equal((await signed('/api/state')).status,401)});
  await t.test('login brute force is limited',async()=>{let last;for(let i=0;i<7;i++)last=await call('/api/auth/login','POST',{email:'owner@example.test',password:'wrong'});assert.equal(last.status,429)});
 }finally{await mf.dispose()}});
+

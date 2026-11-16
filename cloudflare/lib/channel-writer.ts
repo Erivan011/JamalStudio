@@ -2,6 +2,7 @@ import {env} from 'cloudflare:workers';
 import {channelSnapshot,postKey} from '@/lib/channels';
 import {stateSchema} from '@/lib/model';
 import {seed} from '@/lib/seed';
+import {summarizeChannels} from '@/lib/channel-insights';
 import {uploadBytes} from '@/lib/media';
 import {json} from '@/lib/generator';
 export async function ingestChannels(request:Request){
@@ -13,6 +14,16 @@ export async function ingestChannels(request:Request){
  const owner=row.owner;
  await env.DB.prepare('INSERT INTO dashboards(owner,payload,revision,updated_at) VALUES(?,?,0,?) ON CONFLICT(owner) DO NOTHING').bind(owner,JSON.stringify(seed),new Date().toISOString()).run();
  await env.DB.prepare('INSERT INTO channel_snapshots(owner,network,payload,checked_at) VALUES(?,?,?,?) ON CONFLICT(owner,network) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at WHERE channel_snapshots.checked_at<excluded.checked_at').bind(owner,data.network,JSON.stringify(data),data.checkedAt).run();
+ if(data.status==='available'){
+  const summary=summarizeChannels([data]);
+  const daily={network:data.network,day:data.checkedAt.slice(0,10),checkedAt:data.checkedAt,sourceAsOf:data.sourceAsOf,
+   followers:data.followers,views:summary.views,
+   measuredPosts:summary.measuredPosts,posts:summary.posts};
+  await env.DB.batch([
+   env.DB.prepare('INSERT INTO channel_last_good(owner,network,payload,checked_at) VALUES(?,?,?,?) ON CONFLICT(owner,network) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at WHERE channel_last_good.checked_at<excluded.checked_at').bind(owner,data.network,JSON.stringify(data),data.checkedAt),
+   env.DB.prepare('INSERT INTO channel_daily(owner,network,day,payload,checked_at) VALUES(?,?,?,?,?) ON CONFLICT(owner,network,day) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at WHERE channel_daily.checked_at<excluded.checked_at').bind(owner,data.network,daily.day,JSON.stringify(daily),data.checkedAt),
+  ]);
+ }
  // Update matching publications only, preserving the user's plan and all fields
  // not actually returned by the source. Revision comparison protects concurrent edits.
  let merged=false;
@@ -26,3 +37,4 @@ export async function ingestChannels(request:Request){
  return json({ok:true,network:data.network,merged,checkedAt:data.checkedAt});
  }catch{return json({error:'A coleta não foi confirmada.'},503);}
 }
+

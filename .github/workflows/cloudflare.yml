@@ -81,6 +81,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --no-install wrangler deploy --no-bundle --config wrangler.json
 
+      - name: Conferir coleta e historico sem alterar dados
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --no-install wrangler d1 execute DB --remote --config wrangler.json --json --command "SELECT network, json_extract(payload, '$.status') AS status, json_extract(payload, '$.followers') AS followers, json_extract(payload, '$.sourceAsOf') AS source_as_of, checked_at FROM channel_snapshots WHERE owner='owner' ORDER BY network;"
+          npx --no-install wrangler d1 execute DB --remote --config wrangler.json --json --command "SELECT last_attempt, last_success, (error IS NOT NULL) AS has_error, EXISTS(SELECT 1 FROM metricool_private WHERE id='tokens') AS connection_present FROM metricool_status WHERE id=1; SELECT COUNT(*) AS last_good_channels FROM channel_last_good WHERE owner='owner'; SELECT COUNT(*) AS daily_observations FROM channel_daily WHERE owner='owner';"
+
       - name: Registrar publicacao concluida
         run: |
           {
@@ -90,3 +97,4 @@ jobs:
             echo 'Endereco: https://jamal-estudio-4904fc.jamalstudio.workers.dev'
             echo 'Os registros anteriores foram mantidos no banco configurado em wrangler.json.'
           } >> "$GITHUB_STEP_SUMMARY"
+

@@ -1109,6 +1109,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {tab === 'generator' && (
             <Generator
               preview={preview}
+              cataloguedIds={state.clips.flatMap(clip => clip.assetId ? [clip.assetId] : [])}
               onAdd={async (clip) => {
                 const next = {
                   ...state,
