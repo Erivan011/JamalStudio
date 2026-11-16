@@ -684,7 +684,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
   const nav = [
     {
       id: 'overview',
-      label: 'Visão geral',
+      label: 'Meu estúdio',
       shortLabel: 'Início',
       icon: LayoutDashboard,
       badge: null,
@@ -729,7 +729,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     >
       {/* SIDEBAR / MOBILE HEADER + BOTTOM NAV */}
       <aside className="dashboard-sidebar w-full lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 border-b lg:border-b-0 lg:border-r flex flex-col z-20">
-        <div className="p-4 sm:p-5 flex items-center justify-between lg:justify-start gap-3 border-b border-[#22283c]">
+        <div className="p-4 sm:p-5 flex items-center justify-between lg:justify-start gap-3 border-b border-[var(--line)]">
           <a
             href="#top"
             onClick={(e) => {
@@ -742,8 +742,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             <span
               className="w-10 h-10 rounded-xl text-white grid place-items-center text-xl font-black shadow-lg group-hover:scale-105 transition-transform"
               style={{
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-strong))',
-                boxShadow: '0 6px 22px var(--accent-glow)',
+                background: 'var(--accent)',
+                boxShadow: 'none',
               }}
             >
               J
@@ -769,17 +769,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           </div>
         </div>
 
-        {/* Workspace Pill */}
-        <div className="desktop-only hidden lg:flex mx-4 mt-4 px-3 py-2 rounded-xl bg-[#121622] border border-[#22283c] items-center gap-2 text-xs text-slate-300">
-          <span className="w-2 h-2 rounded-full bg-indigo-400" />
-          <span>Seu espaço de criação</span>
-          <ShieldCheck size={14} className="ml-auto text-indigo-400" />
-        </div>
-
         {/* Navigation */}
         <div className="px-3 py-2 lg:py-5">
           <p className="desktop-only hidden lg:block text-[10px] font-bold tracking-widest text-slate-400 uppercase px-3 mb-2">
-            Navegação Principal
+            WORKSPACE
           </p>
           <nav className="flex lg:flex-col gap-1.5 overflow-x-auto">
             {nav.map((n) => {
@@ -794,7 +787,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap',
                     active
                       ? 'bg-white/10 text-white border border-white/20 shadow-sm'
-                      : 'text-slate-400 hover:bg-[#171c2b] hover:text-white border border-transparent'
+                      : 'text-slate-400 hover:bg-[var(--panel-hover)] hover:text-white border border-transparent'
                   )}
                   style={
                     active
@@ -814,7 +807,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums',
                         active
                           ? 'bg-white/15 text-white'
-                          : 'bg-[#171c2b] text-slate-400'
+                          : 'bg-[var(--panel-hover)] text-slate-400'
                       )}
                     >
                       {n.badge}
@@ -826,8 +819,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           </nav>
         </div>
 
-        {/* Weekly Goal Widget in Sidebar */}
-        <div className="desktop-only hidden lg:block mx-4 my-2 p-4 rounded-2xl bg-[#121622] border border-[#22283c]">
+        <details className="studio-sidebar-goal desktop-only hidden lg:block"><summary><Target size={14}/>Meta semanal<span>{weeklyCount}/{state.weeklyGoal}</span></summary>        {/* Weekly Goal Widget in Sidebar */}
+        <div className="desktop-only hidden lg:block mx-4 my-2 p-4 rounded-2xl bg-[var(--panel)] border border-[var(--line)]">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-white flex items-center gap-1.5">
               <Target size={15} className="text-indigo-400" /> Meta da Semana
@@ -837,7 +830,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 type="button"
                 onClick={() => void adjustWeeklyGoal(-1)}
                 aria-label="Diminuir meta semanal"
-                className="w-6 h-6 rounded-lg bg-[#0b0d14] border border-[#2f3854] grid place-items-center text-xs hover:border-indigo-400"
+                className="w-6 h-6 rounded-lg bg-[var(--side)] border border-[var(--line-strong)] grid place-items-center text-xs hover:border-indigo-400"
               >
                 <Minus size={12} />
               </button>
@@ -848,7 +841,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 type="button"
                 onClick={() => void adjustWeeklyGoal(1)}
                 aria-label="Aumentar meta semanal"
-                className="w-6 h-6 rounded-lg bg-[#0b0d14] border border-[#2f3854] grid place-items-center text-xs hover:border-indigo-400"
+                className="w-6 h-6 rounded-lg bg-[var(--side)] border border-[var(--line-strong)] grid place-items-center text-xs hover:border-indigo-400"
               >
                 <Plus size={12} />
               </button>
@@ -862,7 +855,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               {weeklyProgressPct}%
             </span>
           </div>
-          <div className="h-2 rounded-full bg-[#08090e] overflow-hidden border border-[#22283c]">
+          <div className="h-2 rounded-full bg-[#08090e] overflow-hidden border border-[var(--line)]">
             <div
               className="h-full transition-all duration-300"
               style={{
@@ -877,6 +870,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         </div>
 
         {/* Official Channels */}
+</details>
         <div className="desktop-only hidden lg:block mt-auto px-4 pt-3 pb-2">
           <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase px-2 mb-2">
             Canais Oficiais
@@ -886,7 +880,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               href="https://kick.com/jama1bieber"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[#171c2b] hover:text-white transition-colors"
+              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[var(--panel-hover)] hover:text-white transition-colors"
             >
               <span className="w-6 h-6 rounded-md bg-[#53fc18]/15 text-[#53fc18] grid place-items-center">
                 <PlatformIcon name="Kick" size={13} />
@@ -898,7 +892,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               href="https://www.tiktok.com/@canaljamal01"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[#171c2b] hover:text-white transition-colors"
+              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[var(--panel-hover)] hover:text-white transition-colors"
             >
               <span className="w-6 h-6 rounded-md bg-[#ff2c55]/15 text-[#ff7a95] grid place-items-center">
                 <PlatformIcon name="TikTok" size={13} />
@@ -910,7 +904,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               href="https://www.instagram.com/canaljamal01/"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[#171c2b] hover:text-white transition-colors"
+              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-[var(--panel-hover)] hover:text-white transition-colors"
             >
               <span className="w-6 h-6 rounded-md bg-[#e1306c]/15 text-[#f472b6] grid place-items-center">
                 <PlatformIcon name="Instagram" size={13} />
@@ -922,7 +916,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         </div>
 
         {/* Owner Footer */}
-        <div className="desktop-only hidden lg:flex items-center gap-3 p-4 mt-2 border-t border-[#22283c] bg-[#08090e]/60">
+        <div className="desktop-only hidden lg:flex items-center gap-3 p-4 mt-2 border-t border-[var(--line)] bg-[#08090e]/60">
           <div className="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 font-bold grid place-items-center text-sm">
             J
           </div>
@@ -975,7 +969,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             </div>
             <button className="studio-command-trigger" onClick={() => setCommandOpen(true)} aria-label="Buscar no estúdio"><Search size={15}/><span>Buscar</span><kbd>⌘ / Ctrl K</kbd></button>
 
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-[#121622] border border-[#22283c] px-3 py-1.5 rounded-full">
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-[var(--panel)] border border-[var(--line)] px-3 py-1.5 rounded-full">
               <Clock3 size={13} className="text-indigo-400" />
               {savedAt
                 ? 'Salvo ' +
@@ -1052,7 +1046,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             {/* Global Network Segmented Filter */}
             {tab !== 'generator' && (
               <div
-                className="studio-network-filter inline-flex p-1 rounded-xl bg-[#0d1018] border border-[#22283c] self-start"
+                className="studio-network-filter inline-flex p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--line)] self-start"
                 role="group"
                 aria-label="Filtrar rede"
               >
@@ -1106,7 +1100,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {notice && (
             <div
               role="status"
-              className="studio-toast fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#121622] border border-indigo-500/50 text-white text-xs font-semibold shadow-2xl"
+              className="studio-toast fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[var(--panel)] border border-indigo-500/50 text-white text-xs font-semibold shadow-2xl"
             >
               <Check size={16} className="text-emerald-400" />
               <span>{notice}</span>
@@ -1188,7 +1182,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Isoladas para não inflar o cálculo orgânico
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-[#22283c]">
+                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-[var(--line)]">
                     <span>Ref.: {fmt(reference?.views)} views</span>
                     {reference && (
                       <button
@@ -1224,7 +1218,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Seguidores atribuídos: <b className="text-white">{filtered.some(c => c.status === 'Publicado' && c.views !== null && c.followers !== null) ? fmt(measure.followers) : '—'}</b>
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-[#22283c]">
+                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-[var(--line)]">
                     <span>Comparar retenção</span>
                     <button
                       onClick={() => setTab('tests')}
@@ -1259,7 +1253,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Semana de {day(currentWeek.start)} a {day(currentWeek.end)}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#08090e] overflow-hidden border border-[#22283c]">
+                  <div className="h-2 rounded-full bg-[#08090e] overflow-hidden border border-[var(--line)]">
                     <div
                       className="h-full"
                       style={{
@@ -1280,7 +1274,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               />
               {/* SMART TRAFFIC SEPARATION BANNER */}
               {reference && reference.origin === 'Não separado' && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#121622] border border-[#2f3854] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5">
                     <span className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 grid place-items-center shrink-0 mt-0.5">
                       <ShieldCheck size={20} />
@@ -1310,8 +1304,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
               {/* TWO-COLUMN ANALYTICS & NEXT TEST */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <section className="lg:col-span-7 rounded-2xl bg-[#121622] border border-[#22283c] flex flex-col justify-between overflow-hidden">
-                  <div className="p-5 sm:p-6 border-b border-[#22283c] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <section className="lg:col-span-7 rounded-2xl bg-[var(--panel)] border border-[var(--line)] flex flex-col justify-between overflow-hidden">
+                  <div className="p-5 sm:p-6 border-b border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h2 className="text-base font-bold text-white flex items-center gap-2">
                         <BarChart3 size={18} className="text-indigo-400" />
@@ -1322,7 +1316,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       </p>
                     </div>
 
-                    <div className="inline-flex p-1 rounded-xl bg-[#0b0d14] border border-[#22283c] self-start">
+                    <div className="inline-flex p-1 rounded-xl bg-[var(--side)] border border-[var(--line)] self-start">
                       <button
                         onClick={() => setChartMode('views')}
                         className={cx(
@@ -1362,7 +1356,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         return (
                           <div
                             key={c.id}
-                            className="p-3.5 rounded-xl bg-[#0d1018] hover:bg-[#161b2a] border border-[#22283c] transition-all"
+                            className="p-3.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[#161b2a] border border-[var(--line)] transition-all"
                           >
                             <div className="flex items-center justify-between gap-3">
                               <button
@@ -1518,7 +1512,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     </div>
                   )}
 
-                  <div className="px-6 py-3.5 bg-[#0b0d14] border-t border-[#22283c] text-xs text-slate-400 flex items-center justify-between">
+                  <div className="px-6 py-3.5 bg-[var(--side)] border-t border-[var(--line)] text-xs text-slate-400 flex items-center justify-between">
                     <span>Métricas auditadas por rede.</span>
                     <button
                       onClick={() => setTab('content')}
@@ -1530,7 +1524,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </section>
 
                 {/* Right Column (5 cols): Next Step / 1st Second Retention Lab */}
-                <section className="lg:col-span-5 rounded-2xl bg-[#121622] border border-[#2f3854] p-5 sm:p-6 flex flex-col justify-between">
+                <section className="lg:col-span-5 rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] p-5 sm:p-6 flex flex-col justify-between">
                   <div>
                     <div className="flex items-start justify-between gap-4">
                       <div>
@@ -1550,7 +1544,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Comece os próximos vídeos direto no confronto, mantendo reação e desfecho. A referência do TikTok tem {fmt(reference?.duration, 2)}s.
                     </p>
 
-                    <div className="grid grid-cols-2 gap-3 my-5 p-4 rounded-xl bg-[#0b0d14] border border-[#22283c]">
+                    <div className="grid grid-cols-2 gap-3 my-5 p-4 rounded-xl bg-[var(--side)] border border-[var(--line)]">
                       <div>
                         <span className="text-xs text-slate-400 block">
                           Tempo médio da referência
@@ -1563,7 +1557,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           Origem: {reference?.origin ?? 'não informada'}
                         </span>
                       </div>
-                      <div className="border-l border-[#22283c] pl-4">
+                      <div className="border-l border-[var(--line)] pl-4">
                         <span className="text-xs text-slate-400 block">
                           Assistiram até o fim
                         </span>
@@ -1604,14 +1598,14 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                               [item.key]: !prev[item.key],
                             }))
                           }
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-[#0d1018] hover:bg-[#171c2b] border border-[#22283c] text-left text-xs text-slate-200 transition-colors"
+                          className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--panel-hover)] border border-[var(--line)] text-left text-xs text-slate-200 transition-colors"
                         >
                           <span
                             className={cx(
                               'w-5 h-5 rounded-md grid place-items-center shrink-0 transition-colors',
                               checklist[item.key]
                                 ? 'bg-indigo-500 text-white'
-                                : 'bg-[#08090e] border border-[#2f3854]'
+                                : 'bg-[#08090e] border border-[var(--line-strong)]'
                             )}
                           >
                             {checklist[item.key] && <Check size={13} />}
@@ -1626,7 +1620,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
                   <button
                     onClick={() => setTab('tests')}
-                    className="mt-6 w-full py-3 px-4 rounded-xl bg-[#171c2b] hover:bg-[#1f263d] border border-[#2f3854] text-xs font-bold text-white flex items-center justify-between transition-colors"
+                    className="mt-6 w-full py-3 px-4 rounded-xl bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-bold text-white flex items-center justify-between transition-colors"
                   >
                     <span>Abrir laboratório de testes A/B</span>
                     <ArrowUpRight size={15} className="text-indigo-400" />
@@ -1635,7 +1629,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
 
               {/* UPCOMING SCHEDULED CLIPS */}
-              <section className="rounded-2xl bg-[#121622] border border-[#22283c] p-5 sm:p-6">
+              <section className="rounded-2xl bg-[var(--panel)] border border-[var(--line)] p-5 sm:p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                   <div>
                     <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -1659,7 +1653,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   {groups.slice(0, 3).map((g) => (
                     <div
                       key={g[0].id}
-                      className="p-4 rounded-xl bg-[#0d1018] hover:bg-[#161b2a] border border-[#22283c] transition-all flex flex-col justify-between"
+                      className="p-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[#161b2a] border border-[var(--line)] transition-all flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-center justify-between text-xs text-slate-300 mb-3">
@@ -1679,7 +1673,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         </p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-[#22283c] flex items-center justify-between gap-2">
+                      <div className="mt-4 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {g.map((clipItem) => (
                             <button
@@ -1709,8 +1703,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
 
           {/* TAB 2: CONTENT LIBRARY (MOBILE CARDS + TABLE + KANBAN) */}
           {tab === 'content' && (
-            <section className="studio-library rounded-2xl bg-[#121622] border border-[#22283c] overflow-hidden" aria-busy={loading}>
-              <div className="p-5 sm:p-6 border-b border-[#22283c] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <section className="studio-library rounded-2xl bg-[var(--panel)] border border-[var(--line)] overflow-hidden" aria-busy={loading}>
+              <div className="p-5 sm:p-6 border-b border-[var(--line)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
                     Biblioteca de Cortes
@@ -1724,7 +1718,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex p-1 rounded-xl bg-[#0b0d14] border border-[#22283c]">
+                  <div className="inline-flex p-1 rounded-xl bg-[var(--side)] border border-[var(--line)]">
                     <button
                       onClick={() => setContentView('cards')}
                       className={cx(
@@ -1771,8 +1765,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
               {(search || origin !== 'Todas' || status !== 'Todos' || network !== 'Todas') && <div className="studio-filter-chips" aria-label="Filtros aplicados"><span role="status">{filtered.length} resultados</span>{search && <button onClick={() => setSearch('')} aria-label="Remover filtro de busca">Busca: {search}<X size={12}/></button>}{origin !== 'Todas' && <button onClick={() => setOrigin('Todas')} aria-label="Remover filtro de origem">{origin}<X size={12}/></button>}{status !== 'Todos' && <button onClick={() => setStatus('Todos')} aria-label="Remover filtro de status">{status}<X size={12}/></button>}{network !== 'Todas' && <button onClick={() => setNetwork('Todas')} aria-label="Remover filtro de rede">{network}<X size={12}/></button>}<button className="studio-filter-reset" onClick={() => {setSearch('');setOrigin('Todas');setStatus('Todos');setNetwork('Todas')}}>Limpar todos</button></div>}
               {/* Filter Bar */}
-              <div className="studio-library-filters p-4 sm:px-6 bg-[#0d1018] border-b border-[#22283c] grid grid-cols-1 md:grid-cols-12 gap-3">
-                <label className="md:col-span-6 flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#121622] border border-[#2f3854] focus-within:border-indigo-400">
+              <div className="studio-library-filters p-4 sm:px-6 bg-[var(--bg-elevated)] border-b border-[var(--line)] grid grid-cols-1 md:grid-cols-12 gap-3">
+                <label className="md:col-span-6 flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] focus-within:border-indigo-400">
                   <Search size={15} className="text-slate-400" />
                   <input
                     aria-label="Pesquisar conteúdo"
@@ -1798,7 +1792,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     aria-label="Filtrar origem"
                     value={origin}
                     onChange={(e) => setOrigin(e.target.value)}
-                    className="w-full h-full px-3.5 py-2 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full h-full px-3.5 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   >
                     <option value="Todas">Todas as origens</option>
                     {origins.map((o) => (
@@ -1814,7 +1808,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                     aria-label="Filtrar status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full h-full px-3.5 py-2 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full h-full px-3.5 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   >
                     <option value="Todos">Todos os status</option>
                     {statuses.map((s) => (
@@ -1833,7 +1827,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   {filtered.map((c) => (
                     <article
                       key={c.id}
-                      className="p-4 rounded-2xl bg-[#0d1018] border border-[#22283c] hover:border-[#2f3854] flex flex-col justify-between gap-3 transition-all"
+                      className="p-4 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--line)] hover:border-[var(--line-strong)] flex flex-col justify-between gap-3 transition-all"
                     >
                       <div className="studio-card-cover" data-status={c.status}><Clapperboard size={32} strokeWidth={1}/><span>{c.platform}</span><b>{c.status}</b></div>
                       <div className="space-y-2">
@@ -1855,7 +1849,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#22283c]">
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)]">
                         <label className="text-[10px] text-slate-400 font-semibold">
                           Origem
                           <select
@@ -1868,7 +1862,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                 `Origem de "${c.title}" atualizada para ${e.target.value}.`
                               )
                             }
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#2f3854] bg-[#121622] text-white"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line-strong)] bg-[var(--panel)] text-white"
                           >
                             {origins.map((o) => (
                               <option key={o} value={o}>
@@ -1889,7 +1883,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                 `Status de "${c.title}" atualizado para ${e.target.value}.`
                               )
                             }
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#2f3854] bg-[#121622] text-white"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line-strong)] bg-[var(--panel)] text-white"
                           >
                             {statuses.map((s) => (
                               <option key={s} value={s}>
@@ -1900,7 +1894,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         </label>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-[#22283c] text-xs">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-xs">
                         <div className="tabular-nums">
                           <b className="text-white">{fmt(c.views)}</b>{' '}
                           <span className="text-slate-400">views</span>
@@ -1924,7 +1918,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           <button
                             onClick={() => setEditing(c)}
                             aria-label={`Editar ${c.title} no ${c.platform}`}
-                            className="px-3 py-1 rounded-lg bg-[#171c2b] hover:bg-[#1f263d] border border-[#2f3854] text-xs font-semibold text-white"
+                            className="px-3 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-semibold text-white"
                           >
                             Editar
                           </button>
@@ -1940,7 +1934,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#0b0d14] border-b border-[#22283c] text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <tr className="bg-[var(--side)] border-b border-[var(--line)] text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         <th className="py-3.5 pl-6 pr-4">Conteúdo & Gancho</th>
                         <th className="py-3.5 px-3">Rede & Data</th>
                         <th className="py-3.5 px-3">Origem (Edição Rápida)</th>
@@ -1954,7 +1948,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       {filtered.map((c) => (
                         <tr
                           key={c.id}
-                          className="hover:bg-[#171c2b]/70 transition-colors"
+                          className="hover:bg-[var(--panel-hover)]/70 transition-colors"
                         >
                           <td className="py-4 pl-6 pr-4 max-w-xs">
                             <button
@@ -1990,14 +1984,14 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                 )
                               }
                               className={cx(
-                                'px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-[#0b0d14] cursor-pointer',
+                                'px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-[var(--side)] cursor-pointer',
                                 c.origin === 'Orgânico'
                                   ? 'border-emerald-500/40 text-emerald-300'
                                   : c.origin === 'Misto'
                                   ? 'border-amber-500/40 text-amber-300'
                                   : c.origin === 'Pago'
                                   ? 'border-purple-500/40 text-purple-300'
-                                  : 'border-[#2f3854] text-slate-300'
+                                  : 'border-[var(--line-strong)] text-slate-300'
                               )}
                             >
                               {origins.map((o) => (
@@ -2019,7 +2013,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                   `Status de "${c.title}" atualizado para ${e.target.value}.`
                                 )
                               }
-                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#2f3854] bg-[#0b0d14] text-white cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line-strong)] bg-[var(--side)] text-white cursor-pointer"
                             >
                               {statuses.map((s) => (
                                 <option key={s} value={s}>
@@ -2069,7 +2063,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                   target="_blank"
                                   rel="noreferrer"
                                   title="Abrir publicação"
-                                  className="p-2 rounded-lg bg-[#171c2b] hover:bg-[#1f263d] text-slate-300 hover:text-white transition-colors"
+                                  className="p-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-slate-300 hover:text-white transition-colors"
                                 >
                                   <ExternalLink size={14} />
                                 </a>
@@ -2077,7 +2071,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                               <button
                                 onClick={() => setEditing(c)}
                                 aria-label={`Editar ${c.title} no ${c.platform}`}
-                                className="px-3 py-1.5 rounded-lg bg-[#171c2b] hover:bg-[#1f263d] border border-[#2f3854] text-xs font-semibold text-white transition-colors"
+                                className="px-3 py-1.5 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] border border-[var(--line-strong)] text-xs font-semibold text-white transition-colors"
                               >
                                 Editar
                               </button>
@@ -2103,16 +2097,16 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       return (
                         <div
                           key={st}
-                          className="rounded-xl bg-[#0b0d14] border border-[#22283c] p-3.5 flex flex-col gap-3"
+                          className="rounded-xl bg-[var(--side)] border border-[var(--line)] p-3.5 flex flex-col gap-3"
                         >
-                          <div className="flex items-center justify-between pb-2 border-b border-[#22283c]">
+                          <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
                             <StatusBadge name={st} />
                             <span className="text-xs font-bold text-slate-400 tabular-nums">
                               {colClips.length} {colClips.length === 1 ? 'item' : 'itens'}
                             </span>
                           </div>
                           {colViews > 0 && (
-                            <div className="text-[11px] text-slate-300 bg-[#121622] px-2.5 py-1 rounded-md tabular-nums">
+                            <div className="text-[11px] text-slate-300 bg-[var(--panel)] px-2.5 py-1 rounded-md tabular-nums">
                               Total na etapa: <b className="text-white">{fmt(colViews)} views</b>
                             </div>
                           )}
@@ -2125,7 +2119,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                               return (
                                 <div
                                   key={c.id}
-                                  className="p-3 rounded-xl bg-[#121622] hover:bg-[#171c2b] border border-[#22283c] space-y-2 transition-all"
+                                  className="p-3 rounded-xl bg-[var(--panel)] hover:bg-[var(--panel-hover)] border border-[var(--line)] space-y-2 transition-all"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <NetworkBadge name={c.platform} />
@@ -2144,7 +2138,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                       ⚡ {c.hook}
                                     </p>
                                   )}
-                                  <div className="flex items-center justify-between pt-2 border-t border-[#22283c] text-[11px]">
+                                  <div className="flex items-center justify-between pt-2 border-t border-[var(--line)] text-[11px]">
                                     <OriginBadge name={c.origin} />
                                     {c.views !== null ? (
                                       <b className="text-white tabular-nums">
@@ -2165,7 +2159,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                           `"${c.title}" movido para ${nextStatus}.`
                                         )
                                       }
-                                      className="w-full mt-1 py-1.5 px-2 rounded-lg bg-[#171c2b] hover:bg-[#1f263d] text-[11px] font-semibold text-indigo-300 flex items-center justify-center gap-1 transition-colors"
+                                      className="w-full mt-1 py-1.5 px-2 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-[11px] font-semibold text-indigo-300 flex items-center justify-center gap-1 transition-colors"
                                     >
                                       Mover para {nextStatus} <ChevronRight size={12} />
                                     </button>
@@ -2195,7 +2189,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {/* TAB 3: CALENDAR / WEEKLY TIMELINE */}
           {tab === 'calendar' && (
             <div className="studio-calendar space-y-5">
-              <div className="p-4 sm:p-5 rounded-2xl bg-[#121622] border border-[#22283c] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 sm:p-5 rounded-2xl bg-[var(--panel)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 grid place-items-center">
                     <CalendarDays size={20} />
@@ -2226,10 +2220,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   .map((g, idx) => (
                     <section
                       key={g[0].id}
-                      className="rounded-2xl bg-[#121622] border border-[#22283c] overflow-hidden flex flex-col justify-between"
+                      className="rounded-2xl bg-[var(--panel)] border border-[var(--line)] overflow-hidden flex flex-col justify-between"
                     >
                       <div>
-                        <div className="px-5 py-4 bg-[#0d1018] border-b border-[#22283c] flex items-center justify-between">
+                        <div className="px-5 py-4 bg-[var(--bg-elevated)] border-b border-[var(--line)] flex items-center justify-between">
                           <div>
                             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 block capitalize">
                               {when(g[0].date)}
@@ -2239,7 +2233,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                             </strong>
                           </div>
                           <div className="text-right">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#121622] border border-[#2f3854] text-xs font-bold text-indigo-300 tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--panel)] border border-[var(--line-strong)] text-xs font-bold text-indigo-300 tabular-nums">
                               <Clock3 size={13} /> {g[0].time} BRT
                             </span>
                             <span className="block text-[11px] text-slate-400 mt-1 tabular-nums">
@@ -2256,7 +2250,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           <h3 className="text-base font-bold text-white leading-snug">
                             {g[0].title}
                           </h3>
-                          <div className="p-3 rounded-xl bg-[#0b0d14] border border-[#22283c] text-xs text-slate-300">
+                          <div className="p-3 rounded-xl bg-[var(--side)] border border-[var(--line)] text-xs text-slate-300">
                             <span className="text-slate-400 block text-[11px] uppercase font-bold mb-0.5">
                               Gancho de abertura (0:00 - 0:02):
                             </span>
@@ -2276,7 +2270,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           .map((c) => (
                             <div
                               key={c.id}
-                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0d1018] border border-[#22283c]"
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--line)]"
                             >
                               <NetworkBadge name={c.platform} />
                               <div className="flex items-center gap-1.5">
@@ -2294,7 +2288,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                                 </button>
                                 <button
                                   onClick={() => setEditing(c)}
-                                  className="px-2.5 py-1 rounded-lg bg-[#171c2b] hover:bg-[#1f263d] text-xs font-semibold text-white transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-[var(--panel-hover)] hover:bg-[#1f263d] text-xs font-semibold text-white transition-colors"
                                 >
                                   Métricas
                                 </button>
@@ -2316,7 +2310,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           {tab === 'tests' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <section className="rounded-2xl bg-[#121622] border border-[#2f3854] p-6 relative overflow-hidden flex flex-col justify-between">
+                <section className="rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] p-6 relative overflow-hidden flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-bold uppercase tracking-wider">
@@ -2333,7 +2327,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Publicados no filtro: {durationText(publishedDurations)}. Agendados no filtro: {durationText(plannedDurations)}.
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5 p-4 rounded-xl bg-[#0b0d14] border border-[#22283c] text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5 p-4 rounded-xl bg-[var(--side)] border border-[var(--line)] text-xs">
                       <div>
                         <span className="text-slate-400 block">Hipótese</span>
                         <b className="text-white mt-1 block">
@@ -2374,7 +2368,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </div>
                 </section>
 
-                <section className="rounded-2xl bg-[#121622] border border-[#22283c] p-6 relative overflow-hidden flex flex-col justify-between">
+                <section className="rounded-2xl bg-[var(--panel)] border border-[var(--line)] p-6 relative overflow-hidden flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 text-xs font-bold uppercase tracking-wider">
@@ -2391,7 +2385,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                       Alternar clipes mecânicos de abate com momentos de resenha e reação espontânea para converter espectadores em seguidores fiéis na Kick.
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5 p-4 rounded-xl bg-[#0b0d14] border border-[#22283c] text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5 p-4 rounded-xl bg-[var(--side)] border border-[var(--line)] text-xs">
                       <div>
                         <span className="text-slate-400 block">Hipótese</span>
                         <b className="text-white mt-1 block">
@@ -2427,8 +2421,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
 
               {/* Honest Comparison Table */}
-              <section className="rounded-2xl bg-[#121622] border border-[#22283c] overflow-hidden">
-                <div className="p-5 sm:p-6 border-b border-[#22283c]">
+              <section className="rounded-2xl bg-[var(--panel)] border border-[var(--line)] overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-[var(--line)]">
                   <h2 className="text-base font-bold text-white">
                     Comparação honesta de eficiência
                   </h2>
@@ -2440,7 +2434,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#0b0d14] border-b border-[#22283c] text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <tr className="bg-[var(--side)] border-b border-[var(--line)] text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         <th className="py-3.5 pl-6 pr-4">Conteúdo</th>
                         <th className="py-3.5 px-3">Origem</th>
                         <th className="py-3.5 px-3 text-right">Views</th>
@@ -2464,7 +2458,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         return (
                           <tr
                             key={c.id}
-                            className="hover:bg-[#171c2b]/60 transition-colors"
+                            className="hover:bg-[var(--panel-hover)]/60 transition-colors"
                           >
                             <td className="py-4 pl-6 pr-4">
                               <button
@@ -2503,7 +2497,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
           )}
 
           {/* FOOTER */}
-          <footer className="pt-4 pb-8 border-t border-[#22283c] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-400">
+          <footer className="pt-4 pb-8 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-400">
             <div>
               <div className="flex items-center gap-2 text-slate-200 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -2598,7 +2592,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-title"
-            className="w-full max-w-md rounded-2xl bg-[#121622] border border-[#2f3854] p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-2xl bg-[var(--panel)] border border-[var(--line-strong)] p-6 shadow-2xl space-y-4"
           >
             <div className="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-300 grid place-items-center">
               <ArrowUpFromLine size={22} />
@@ -2728,9 +2722,9 @@ function Editor({
           }
           await onSave(c);
         }}
-        className="w-full max-w-xl bg-[#0d1018] border-l border-[#2f3854] h-full flex flex-col shadow-2xl"
+        className="w-full max-w-xl bg-[var(--bg-elevated)] border-l border-[var(--line-strong)] h-full flex flex-col shadow-2xl"
       >
-        <header className="px-6 py-5 border-b border-[#22283c] flex items-center justify-between">
+        <header className="px-6 py-5 border-b border-[var(--line)] flex items-center justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400 block">
               CONTROLE DE CONTEÚDO
@@ -2744,13 +2738,13 @@ function Editor({
             onClick={onClose}
             disabled={busy}
             aria-label="Fechar edição"
-            className="w-9 h-9 rounded-xl bg-[#171c2b] hover:bg-[#1f263d] grid place-items-center text-slate-300 hover:text-white"
+            className="w-9 h-9 rounded-xl bg-[var(--panel-hover)] hover:bg-[#1f263d] grid place-items-center text-slate-300 hover:text-white"
           >
             <X size={18} />
           </button>
         </header>
 
-        <div className="px-6 pt-3 bg-[#090b10] border-b border-[#22283c] flex gap-2">
+        <div className="px-6 pt-3 bg-[#090b10] border-b border-[var(--line)] flex gap-2">
           <button
             type="button"
             onClick={() => setEditorTab('plan')}
@@ -2800,7 +2794,7 @@ function Editor({
                   value={c.title}
                   onChange={(e) => field('title', e.target.value)}
                   placeholder="Ex.: Dois no chão em 5 segundos"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                 />
               </label>
 
@@ -2812,7 +2806,7 @@ function Editor({
                     onChange={(e) =>
                       field('platform', e.target.value as Clip['platform'])
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   >
                     {platforms.map((p) => (
                       <option key={p} value={p}>
@@ -2831,7 +2825,7 @@ function Editor({
                     onChange={(e) =>
                       field('status', e.target.value as Clip['status'])
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   >
                     {statuses.map((s) => (
                       <option key={s} value={s}>
@@ -2850,7 +2844,7 @@ function Editor({
                     required
                     value={c.date}
                     onChange={(e) => field('date', e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   />
                 </label>
 
@@ -2862,7 +2856,7 @@ function Editor({
                     type="time"
                     value={c.time}
                     onChange={(e) => field('time', e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   />
                 </label>
 
@@ -2882,7 +2876,7 @@ function Editor({
                       )
                     }
                     placeholder="Ex.: 7.67"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   />
                 </label>
 
@@ -2895,7 +2889,7 @@ function Editor({
                     onChange={(e) =>
                       field('origin', e.target.value as Clip['origin'])
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                   >
                     {origins.map((o) => (
                       <option key={o} value={o}>
@@ -2915,7 +2909,7 @@ function Editor({
                   value={c.hook}
                   onChange={(e) => field('hook', e.target.value)}
                   placeholder="O que prende a pessoa imediatamente no 1º segundo?"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                 />
               </label>
 
@@ -2928,7 +2922,7 @@ function Editor({
                   value={c.url}
                   onChange={(e) => field('url', e.target.value)}
                   placeholder="https://www.tiktok.com/@canaljamal01/video/..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                 />
               </label>
 
@@ -2955,7 +2949,7 @@ function Editor({
             </>
           ) : (
             <>
-              <div className="p-3.5 rounded-xl bg-[#121622] border border-[#22283c] text-xs text-slate-300">
+              <div className="p-3.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-xs text-slate-300">
                 Deixe em branco o que ainda não tiver sido medido. Só digite <b>0</b> quando a plataforma realmente informar zero.
               </div>
 
@@ -2982,7 +2976,7 @@ function Editor({
                           metricsAt: new Date().toISOString(),
                         }));
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white tabular-nums"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white tabular-nums"
                     />
                   </label>
                 ))}
@@ -3007,14 +3001,14 @@ function Editor({
                   value={c.notes}
                   onChange={(e) => field('notes', e.target.value)}
                   placeholder="Fonte dos números, segundo exato de maior saída, resultado após 24h/72h…"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#121622] border border-[#2f3854] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line-strong)] text-xs text-white"
                 />
               </label>
             </>
           )}
         </div>
 
-        <footer className="px-6 py-4 border-t border-[#22283c] bg-[#090b10] flex items-center justify-between gap-3">
+        <footer className="px-6 py-4 border-t border-[var(--line)] bg-[#090b10] flex items-center justify-between gap-3">
           {!confirmDelete ? (
             <button
               type="button"

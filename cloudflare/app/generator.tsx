@@ -79,7 +79,7 @@ export default function Generator({preview,onAdd,cataloguedIds=[]}:{preview:bool
     </label>
     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
      <span className="text-[11px] text-slate-400 mr-1">Gravações de referência:</span>
-     {PRESET_VODS.map(p=><button key={p.url} type="button" onClick={()=>setUrl(p.url)} className="px-2.5 py-1 rounded-lg bg-[#0d1018] hover:bg-[#171c2b] border border-[#22283c] text-[11px] font-medium text-slate-300 transition-colors">{p.label}</button>)}
+     {PRESET_VODS.map(p=><button key={p.url} type="button" onClick={()=>setUrl(p.url)} className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--panel-hover)] border border-[var(--line)] text-[11px] font-medium text-slate-300 transition-colors">{p.label}</button>)}
     </div>
    </div>
 
