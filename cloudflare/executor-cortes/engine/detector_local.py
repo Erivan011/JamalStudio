@@ -239,7 +239,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
         'win':[.18,.06,.86,.42],
         'counter':cfg.get('contador_pessoal',[.802,.025,.825,.065])
     }
-    stamp={'v':'13-hud2-personal-icon-votes','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
+    stamp={'v':'13.1-hud2-confirm-spectator-icon','path':str(src.resolve()),'size':src.stat().st_size,'mtime':src.stat().st_mtime_ns,'interval':interval,'limit':limit,'rois':rois,'width':cfg['largura_scan']}
     signature=hashlib.sha256(json.dumps(stamp,sort_keys=True).encode()).hexdigest()[:12]
     journal=folder/f'local_{signature}.jsonl';donefile=folder/f'local_{signature}_concluido.json'
     evidence=folder/'evidencias_local';evidence.mkdir(exist_ok=True)
@@ -258,6 +258,7 @@ def scan(j,src,duration,db,flux,folder,cfg):
     pre_match_until=skip_initial
     base=None;candidate=None;candidate_sec=None;streak=0;last_count_sec=-1
     zero_streak=0;missing_since=-1;last_kill_confirmed_sec=-999
+    icon_spectator_votes=[]
 
     def consume_event(row):
         nonlocal match_state,match_start_sec,spectating_since,pre_match_until
@@ -279,6 +280,17 @@ def scan(j,src,duration,db,flux,folder,cfg):
             return
 
         # 2. Se detectou Morte ou Modo Espectador ("ASSISTINDO", "FOI ELIMINADO", "PROXIMO JOGADOR", etc.):
+        if is_spectating and row.get('status')=='ESPECTADOR_ICONE':
+            # A lone template match must not latch DEAD_SPECTATING for a match.
+            # Block this frame immediately; require independent nearby samples
+            # before making the spectator state persistent.
+            icon_spectator_votes[:]=[t for t in icon_spectator_votes if 0<sec-t<=6.0]
+            icon_spectator_votes.append(sec)
+            if len(icon_spectator_votes)<3:
+                pending=[];candidate=None;streak=0;zero_streak=0
+                return
+        else:
+            icon_spectator_votes.clear()
         if is_spectating:
             if match_state!='DEAD_SPECTATING':
                 j.say(f'[MODO ESPECTADOR / MORTE DETECTADO] {j.seconds(sec)} — Travando leituras até a próxima partida.')
