@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "kind": "automation",
+  "spec": {
+    "name": "Jamal — manutenção econômica",
+    "trigger": {
+      "type": "schedule",
+      "schedule": "0 9 * * 1-5",
+      "schedule_human": "Dias úteis às 9h, São Paulo",
+      "timezone": "America/Sao_Paulo"
+    },
+    "enabled": false,
+    "prompt": "Trabalhe autonomamente neste repositório seguindo AGENTS.md. Leia docs/agentes/MEMORIA.md e PRs abertos antes de investigar. Não duplique trabalho já em andamento. Escolha no máximo uma falha comprovada ou uma melhoria de maior prioridade por execução. Primeiro reproduza e registre uma linha de base; depois implemente em branch propria, execute as verificações apropriadas e abra um PR com evidências. Para interface, valide no navegador e registre capturas antes/depois quando houver acesso; se faltar acesso, informe a limitação. Não faça merge, deploy, alteração de dados de produção ou publicação em redes. Não exponha segredos. Não invente resultados. Atualize docs/agentes/MEMORIA.md no mesmo PR apenas com causas e soluções comprovadas, incluindo data, arquivo, evidência e condições de validade. Registre tentativas sem sucesso como hipóteses, nunca como fatos. Recupere somente notas relevantes e mantenha a memória curta. Se não houver problema reproduzível nem melhoria justificável, encerre sem alterar arquivos. Após duas tentativas sem progresso, encerre com diagnóstico e bloqueio. Resumo final: estado, problema, alteração, verificações, link do PR e consumo se informado pelo executor. O prompt não impõe teto técnico de gasto: respeite limites do backend.\nPriorize falhas do painel e do executor de cortes. Valide abates do jogador separadamente do modo espectador. Não use uma live inteira como contexto; use ferramentas locais e amostras selecionadas. Preserve privacidade e métricas reais.",
+    "repository": "Erivan011/jamal-controle-alcance"
+  }
+}
