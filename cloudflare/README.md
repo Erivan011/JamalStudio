@@ -23,7 +23,7 @@ Depois de entrar, clique em **Conectar Metricool**, autorize a leitura e use **B
 | Coletor | Cron da Cloudflare a cada cinco minutos, também com o painel fechado |
 | Atualização manual | Botão para consultar a integração; uma consulta por minuto |
 | Visualizações e comunidade | Valores fornecidos pela fonte, com data de consulta e estado da coleta |
-| Cortes | Fila, acompanhamento, reprodução e download privados dos MP4 recebidos; armazenamento em blocos na base D1, com teto de 300 MB para os vídeos |
+| Cortes | Fila, acompanhamento, reprodução e download privados dos MP4 recebidos; cortes podem incluir título visual e legenda sugerida para revisão; armazenamento em blocos na base D1, com teto de 300 MB para os vídeos |
 | Executor de vídeo | Código incluído; precisa de hospedagem própria com FFmpeg/OCR para gerar novos cortes |
 
 ## O que significa atualização automática

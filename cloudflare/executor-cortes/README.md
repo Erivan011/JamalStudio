@@ -1,6 +1,6 @@
 # Executor de cortes 100% na nuvem — Otimizado para Hostless Cloud (1024 MB RAM) em Full HD 1080p
 
-Este serviço recebe tarefas do painel privado, mapeia o HUD da gravação da Kick em 480p com **Frame-Diff Gate**, baixa apenas os segundos aprovados em **Full HD (1080p)** e exporta MP4 vertical (9:16 com `banner_jamal.jpg`) ou horizontal (16:9). O executor não decodifica o áudio da live inteira: eliminações são confirmadas pelo HUD e contador pessoal. Checkpoints ficam disponíveis por até sete dias para retomar uma tarefa interrompida.
+Este serviço recebe tarefas do painel privado, mapeia o HUD da gravação da Kick em 480p com **Frame-Diff Gate**, baixa apenas os segundos aprovados em **Full HD (1080p)** e exporta MP4 vertical (9:16 com `banner_jamal.jpg`) ou horizontal (16:9), com faixa de título e legenda sugerida para revisão no painel. O texto é uma sugestão de postagem, não transcrição de fala. O executor não decodifica o áudio da live inteira: eliminações são confirmadas pelo HUD e contador pessoal. Checkpoints ficam disponíveis por até sete dias para retomar uma tarefa interrompida.
 
 ## Implantação na Hostless Cloud (`hostless.cloud`)
 

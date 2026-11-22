@@ -7,7 +7,7 @@ import {getChatGPTUser} from '../../../chatgpt-auth';
 import {db,json,worker,claimed,uuid} from '@/lib/generator';
 export const dynamic='force-dynamic';
 const MAX=25*1024*1024,CHUNK=1_000_000,CLIP_BUDGET=300*1024*1024;
-const metadata=z.object({id:uuid,jobId:uuid,claim:uuid,title:z.string().min(1).max(180),start:z.number().min(0).max(86400),end:z.number().min(0).max(86400),duration:z.number().min(0.1).max(120)}).strict().refine(x=>x.end>x.start);
+const metadata=z.object({id:uuid,jobId:uuid,claim:uuid,title:z.string().min(1).max(180),caption:z.string().max(500).optional().default(''),start:z.number().min(0).max(86400),end:z.number().min(0).max(86400),duration:z.number().min(0.1).max(120)}).strict().refine(x=>x.end>x.start);
 const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
 async function storeChunks(request:Request,id:string,owner:string,length:number){
  const reader=request.body?.getReader();if(!reader)throw Error('Arquivo vazio.');
@@ -60,12 +60,12 @@ export async function POST(request:Request){let stage='authorize';try{
   const r2Key=`clips/${device.owner}/${data.id}.mp4`;
   await env.BUCKET.put(r2Key,bytes,{httpMetadata:{contentType:'video/mp4'}});
   if(!await claimed(device,data.jobId,data.claim)){await env.BUCKET.delete(r2Key).catch(()=>{});return json({error:'Tarefa não está ativa.'},409);}
-  stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,r2Key,Date.now()).run();
+  stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,caption,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,caption=excluded.caption,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.caption,data.start,data.end,data.duration,length,r2Key,Date.now()).run();
   return json({id:data.id,storage:'R2',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
  }
  stage='streaming-chunks';await storeChunks(request,data.id,device.owner,length);
  if(!await claimed(device,data.jobId,data.claim))return json({error:'Tarefa não está ativa.'},409);
- stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
+ stage='commit-metadata';await db().prepare('INSERT INTO generator_clips (id,owner,job_id,title,start,end,duration,size,r2_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,start=excluded.start,end=excluded.end,duration=excluded.duration,size=excluded.size,r2_key=excluded.r2_key,created_at=excluded.created_at WHERE generator_clips.owner=excluded.owner AND generator_clips.job_id=excluded.job_id').bind(data.id,device.owner,data.jobId,data.title,data.caption,data.start,data.end,data.duration,length,'d1:'+data.id,Date.now()).run();
  return json({id:data.id,storage:'D1',size:length,remaining:CLIP_BUDGET-(used?.total||0)-length});
  }catch(error){const errorId=crypto.randomUUID();console.error('generator clip upload failed',errorId,error instanceof Error?error.message:String(error));return json({error:'Falha temporária ao salvar o MP4.',errorId,stage},503)}}
 export async function GET(request:Request){const user=await getChatGPTUser();if(!user)return json({error:'Entre na sua conta.'},401);try{

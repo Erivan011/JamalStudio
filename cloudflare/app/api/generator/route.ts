@@ -7,7 +7,7 @@ export async function GET(){const user=await getChatGPTUser();if(!user)return js
  const database=db();const [devices,jobs,clips]=await Promise.all([
  database.prepare('SELECT id,name,last_seen,expires_at FROM generator_devices WHERE owner=? AND revoked=0 ORDER BY created_at DESC LIMIT 5').bind(user.userId).all(),
  database.prepare('SELECT id,url,status,progress,message,options,created_at,updated_at FROM generator_jobs WHERE owner=? ORDER BY created_at DESC LIMIT 20').bind(user.userId).all(),
- database.prepare('SELECT id,job_id,title,start,end,duration,size,created_at FROM generator_clips WHERE owner=? ORDER BY created_at DESC LIMIT 100').bind(user.userId).all()]);
+ database.prepare('SELECT id,job_id,title,caption,start,end,duration,size,created_at FROM generator_clips WHERE owner=? ORDER BY created_at DESC LIMIT 100').bind(user.userId).all()]);
  const now=Date.now(),executor=devices.results.find((d:any)=>d.id==='cloud-worker') as {expires_at:number;last_seen:number|null}|undefined,paired=Boolean(executor&&executor.expires_at>now),cloudReady=Boolean(paired&&executor?.last_seen&&now-executor.last_seen<45000); return json({devices:devices.results,jobs:jobs.results,clips:clips.results,paired,cloudReady,now});
  }catch{return json({error:'Não foi possível carregar o gerador.'},503)}}
 const action=z.discriminatedUnion('action',[z.object({action:z.literal('pair')}).strict(),

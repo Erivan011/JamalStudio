@@ -1,0 +1,1 @@
+ALTER TABLE generator_clips ADD COLUMN caption TEXT NOT NULL DEFAULT '';

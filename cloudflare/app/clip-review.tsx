@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
-import {Play,Pause,SkipBack,SkipForward,Repeat2,Film,Volume2} from 'lucide-react';
-type Asset={id:string;title:string;start:number;end:number;duration:number;size:number};
+import {Play,Pause,SkipBack,SkipForward,Repeat2,Film,Volume2,Copy,Check} from 'lucide-react';
+type Asset={id:string;title:string;caption:string;start:number;end:number;duration:number;size:number};
 export const timecode=(seconds:number)=>{const value=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));return `${Math.floor(value/60).toString().padStart(2,'0')}:${(value%60).toString().padStart(2,'0')}`};
 export default function ClipReview({asset,previous,next}:{asset:Asset;previous?:()=>void;next?:()=>void}){
  const video=useRef<HTMLVideoElement>(null);
- const [position,setPosition]=useState(0),[duration,setDuration]=useState(asset.duration),[playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[speed,setSpeed]=useState(1),[loop,setLoop]=useState(false);
+ const [position,setPosition]=useState(0),[duration,setDuration]=useState(asset.duration),[playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[speed,setSpeed]=useState(1),[loop,setLoop]=useState(false),[copiedCaption,setCopiedCaption]=useState(false);
  useEffect(()=>{const media=video.current;return()=>media?.pause()},[asset.id]);
- useEffect(()=>{setPosition(0);setDuration(asset.duration);setPlaying(false);setReady(false);setError('')},[asset.id,asset.duration]);
+ useEffect(()=>{setPosition(0);setDuration(asset.duration);setPlaying(false);setReady(false);setError('');setCopiedCaption(false)},[asset.id,asset.duration]);
  useEffect(()=>{if(video.current)video.current.playbackRate=speed},[speed,asset.id]);
+ async function copyCaption(){if(!asset.caption)return;try{await navigator.clipboard.writeText(asset.caption);setCopiedCaption(true);window.setTimeout(()=>setCopiedCaption(false),1800)}catch{setError('Não foi possível copiar a legenda sugerida. Selecione o texto e copie manualmente.')}}
  function seek(target:number){if(!ready||!video.current)return;video.current.currentTime=Math.max(0,Math.min(duration,target));setPosition(video.current.currentTime)}
  async function toggle(){if(!video.current||!ready)return;if(video.current.paused){try{await video.current.play()}catch{setError('Não foi possível iniciar a reprodução. Tente os controles do vídeo ou baixe o MP4.')}}else video.current.pause()}
  return <section className="clip-review" aria-label="Revisão do vídeo" tabIndex={0} onKeyDown={e=>{if((e.target as HTMLElement).closest('input,select,button,video'))return;if(e.key===' '){e.preventDefault();void toggle()}if(e.key==='ArrowLeft'){e.preventDefault();seek(position-2)}if(e.key==='ArrowRight'){e.preventDefault();seek(position+2)}}}>
@@ -16,6 +17,6 @@ export default function ClipReview({asset,previous,next}:{asset:Asset;previous?:
   {error&&<p role="alert" className="generator-alert">{error}</p>}
   <div className="clip-review-transport"><button onClick={()=>void toggle()} disabled={!ready} aria-label={playing?'Pausar prévia':'Reproduzir prévia'}>{playing?<Pause size={17}/>:<Play size={17}/>}</button><button disabled={!ready} onClick={()=>seek(position-2)} aria-label="Voltar dois segundos">−2s</button><span>{timecode(position)} <small>/ {timecode(duration)}</small></span><button disabled={!ready} onClick={()=>seek(position+2)} aria-label="Avançar dois segundos">+2s</button><label>Velocidade<select aria-label="Velocidade de reprodução" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.5,1,1.5,2].map(rate=><option key={rate} value={rate}>{rate}×</option>)}</select></label><button className={loop?'is-on':''} aria-pressed={loop} onClick={()=>setLoop(!loop)} aria-label="Repetir clipe"><Repeat2 size={16}/></button></div>
   <label className="clip-review-scrubber"><span className="sr-only">Posição da prévia em segundos</span><input aria-label="Posição da prévia em segundos" type="range" min={0} max={Math.max(1,duration)} step={.1} disabled={!ready} value={Math.min(position,duration)} onChange={e=>seek(Number(e.target.value))}/></label>
-  <div className="clip-review-info"><b>{asset.title}</b><span>Trecho na live: {timecode(asset.start)} → {timecode(asset.end)} · {(asset.size/1048576).toFixed(1)} MB</span><small><Volume2 size={12}/> Áudio do arquivo recebido · confira ação e desfecho antes de catalogar</small></div>
+  <div className="clip-review-info"><b>{asset.title}</b><span>Trecho na live: {timecode(asset.start)} → {timecode(asset.end)} · {(asset.size/1048576).toFixed(1)} MB</span><small><Volume2 size={12}/> Áudio do arquivo recebido · confira ação e desfecho antes de catalogar</small>{asset.caption&&<><p className="clip-review-caption"><strong>Legenda sugerida para a postagem</strong><br/>{asset.caption}</p><button type="button" className="secondary" onClick={()=>void copyCaption()}>{copiedCaption?<Check size={14}/>:<Copy size={14}/>} {copiedCaption?'Copiada':'Copiar legenda'}</button></>}</div>
  </section>;
 }

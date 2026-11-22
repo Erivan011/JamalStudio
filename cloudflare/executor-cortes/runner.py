@@ -185,9 +185,24 @@ def download_analysis_proxy(engine,url,work_folder,max_mb=320,stall_seconds=180)
   partial.unlink(missing_ok=True)
   raise
 
-def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_mb=23.5):
+def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_mb=23.5, headline='MELHOR MOMENTO'):
  """Renderiza em Full HD 1080p dentro do orcamento de 1024 MB de RAM da Hostless Cloud e abaixo de 24 MB."""
  dur,w,h,audio=engine.probe(raw_src)
+ import cv2,numpy as np
+ headline=str(headline or 'MELHOR MOMENTO').strip().upper()[:64]
+ overlay_path=out_path.with_name(out_path.stem+'.titulo.png')
+ canvas_w,canvas_h=(1080,1920) if fmt_mode=='vertical' else (1920,1080)
+ layer=np.zeros((canvas_h,canvas_w,4),dtype=np.uint8)
+ left,top,right,bottom=(48,90,1032,178) if fmt_mode=='vertical' else (72,64,1848,150)
+ cv2.rectangle(layer,(left,top),(right,bottom),(10,14,26,220),-1,cv2.LINE_AA)
+ cv2.rectangle(layer,(left,top),(left+10,bottom),(40,210,255,255),-1)
+ font=cv2.FONT_HERSHEY_DUPLEX;scale=1.25 if fmt_mode=='vertical' else 1.55
+ while cv2.getTextSize(headline,font,scale,2)[0][0]>right-left-58 and scale>.55:scale-=.05
+ text_size=cv2.getTextSize(headline,font,scale,2)[0]
+ text_x=left+32;text_y=top+(bottom-top+text_size[1])//2-3
+ cv2.putText(layer,headline,(text_x+2,text_y+2),font,scale,(0,0,0,255),5,cv2.LINE_AA)
+ cv2.putText(layer,headline,(text_x,text_y),font,scale,(248,252,255,255),2,cv2.LINE_AA)
+ if not cv2.imwrite(str(overlay_path),layer):raise RuntimeError('Não foi possível criar a faixa de título.')
  banner_len=float(cfg.get('banner_segundos',3.0)) if fmt_mode=='vertical' and engine.BANNER.is_file() else 0.0
  total_len=max(1.0,dur+banner_len)
  fps=int(cfg.get('fps_saida',30))
@@ -211,20 +226,21 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
    f'trim=duration={banner_len:.3f},format=yuv420p,'
    f'settb=expr=1/{fps},setpts=N,fade=t=in:st=0:d={fade}[outro];'
    f'[game][outro]concat=n=2:v=1:a=0[v];'
+   f'[2:v]format=rgba[title];[v][title]overlay=0:0:format=auto[vout];'
   )
   if audio:
    audio_filter=(f'[0:a]aresample=async=1:first_pts=0,'
                  f'afade=t=out:st={offset:.3f}:d={fade},apad=whole_dur={total_len:.3f}[a]')
-   inputs=['-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(banner_len+0.6),'-i',str(engine.BANNER)]
+   inputs=['-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(banner_len+0.6),'-i',str(engine.BANNER),'-loop','1','-framerate',str(fps),'-t',str(total_len),'-i',str(overlay_path)]
   else:
-   audio_filter=f'[2:a]atrim=duration={total_len:.3f},asetpts=PTS-STARTPTS[a]'
-   inputs=['-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(banner_len+0.6),'-i',str(engine.BANNER),'-f','lavfi','-t',str(total_len),'-i','anullsrc=r=48000:cl=stereo']
+   audio_filter=f'[3:a]atrim=duration={total_len:.3f},asetpts=PTS-STARTPTS[a]'
+   inputs=['-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(banner_len+0.6),'-i',str(engine.BANNER),'-loop','1','-framerate',str(fps),'-t',str(total_len),'-i',str(overlay_path),'-f','lavfi','-t',str(total_len),'-i','anullsrc=r=48000:cl=stereo']
   cmd=[
    'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
    '-threads','1','-filter_threads','1','-filter_complex_threads','1',
    *inputs,
    '-filter_complex',game_v+audio_filter,
-   '-map','[v]','-map','[a]','-t',f'{total_len:.3f}',
+   '-map','[vout]','-map','[a]','-t',f'{total_len:.3f}',
    '-c:v','libx264','-preset','veryfast','-crf','21',
    '-maxrate',f'{video_max_kbps}k','-bufsize',f'{bufsize_kbps}k',
    '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=1',
@@ -236,8 +252,9 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   cmd=[
    'ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
    '-threads','1','-filter_threads','1',
-   '-i',str(raw_src),
-   '-vf',vf,'-map','0:v:0','-map','0:a:0?',
+   '-i',str(raw_src),'-loop','1','-framerate',str(fps),'-t',str(total_len),'-i',str(overlay_path),
+   '-filter_complex',f'[0:v]{vf}[base];[1:v]format=rgba[title];[base][title]overlay=0:0:format=auto[vout]',
+   '-map','[vout]','-map','0:a:0?',
    '-c:v','libx264','-preset','veryfast','-crf','21',
    '-maxrate',f'{video_max_kbps}k','-bufsize',f'{bufsize_kbps}k',
    '-x264-params','rc-lookahead=10:ref=2:bframes=2:threads=1',
@@ -247,6 +264,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
  cmd[-1:-1]=['-progress','pipe:1','-stats_period','5']
  run_media_stage(cmd,out_path.with_suffix('.render.log'),'Renderizando Full HD',total_len,
                  total_seconds=max(300,min(1800,total_len*20)))
+ overlay_path.unlink(missing_ok=True)
  if out_path.stat().st_size>min(24.8,max_mb*1.01)*1024*1024:
   tight_kbps=max(800,int(video_max_kbps*0.72))
   reencoded=out_path.with_suffix('.reencode.mp4')
@@ -265,7 +283,7 @@ def render_cloud_1080p(engine, raw_src, out_path, cfg, fmt_mode='vertical', max_
   finally:reencoded.unlink(missing_ok=True)
 
 try:
- results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v11-hud2-hd-spectator-proof'
+ results_file=folder/'results.json';assets=[];reused=False;policy='approved-results-v12-title-caption-editor'
  if results_file.exists():
   try:
    saved=json.loads(results_file.read_text(encoding='utf-8'));candidate_assets=saved['clips'] if saved.get('policy')==policy else None
@@ -374,7 +392,9 @@ try:
      'end':end,
      'instant':instant,
      'kind':row.get('tipo','ELIMINACAO'),
-     'title':f"{row.get('tipo','Momento')}{kills_label} — {engine.seconds(instant)}"
+     'headline':({'VITORIA':'VITORIA ROYALE!','MULTIKILL':'MULTIKILL!','ELIMINACAO':'ABATE CONFIRMADO','ELIMINACAO_PROVAVEL':'JOGADA PARA REVISAR','VITORIA_POSSIVEL':'POSSIVEL VITORIA'}.get(row.get('tipo'),'MELHOR MOMENTO')),
+     'caption':('Vitoria Royale no Fortnite! Assiste ate o final. #Fortnite #VictoryRoyale #Jamal' if row.get('tipo')=='VITORIA' else 'Multikill no Fortnite! Qual foi a melhor eliminacao? #Fortnite #Multikill #Jamal' if row.get('tipo')=='MULTIKILL' else 'Abate confirmado no Fortnite! Confere o corte e diz o que achou. #Fortnite #Gameplay #Jamal'),
+     'title':f"HD VALIDADO · {row.get('tipo','MOMENTO')}{kills_label} — {engine.seconds(instant)}"
     })
 
   del db,flux,events
@@ -387,7 +407,7 @@ try:
    file_id=str(uuid.uuid5(uuid.UUID(job['id']),str(cut['index'])))
    target=folder/(file_id+'.mp4')
    ready=folder/(file_id+'.ready.json')
-   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':4,'maxMb':render_budget_mb}
+   signature={'start':start,'end':end,'quality':target_quality,'format':fmt_mode,'version':5,'maxMb':render_budget_mb}
    reusable=False
    if target.is_file() and ready.is_file():
     try:
@@ -415,7 +435,7 @@ try:
     try:
      rendering=target.with_suffix('.partial.mp4')
      try:
-      render_cloud_1080p(engine,raw_slice,rendering,cfg,fmt_mode=fmt_mode,max_mb=render_budget_mb)
+      render_cloud_1080p(engine,raw_slice,rendering,cfg,fmt_mode=fmt_mode,max_mb=render_budget_mb,headline=cut['headline'])
       expected=engine.probe(raw_slice)[0]+(float(cfg.get('banner_segundos',3.0)) if fmt_mode=='vertical' and engine.BANNER.is_file() else 0)
       rendered=engine.probe(rendering)[0]
       if abs(rendered-expected)>2:raise RuntimeError('Renderização incompleta; arquivo parcial não será enviado.')
@@ -431,7 +451,7 @@ try:
      gc.collect()
    if target.stat().st_size>25*1024*1024:raise RuntimeError('Um candidato ultrapassou 25 MB mesmo após ajuste de bitrate.')
    actual_duration=engine.probe(target)[0]
-   assets.append({'id':file_id,'path':str(target.resolve()),'title':'HD VERIFICADO · '+cut['title'],'start':start,'end':end,'duration':actual_duration})
+   assets.append({'id':file_id,'path':str(target.resolve()),'title':cut['title'],'caption':cut['caption'],'start':start,'end':end,'duration':actual_duration})
 
   if src and src.is_file():
    src.unlink(missing_ok=True)
