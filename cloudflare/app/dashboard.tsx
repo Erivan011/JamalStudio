@@ -443,12 +443,12 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     }
   }
 
-  function newClip(presetHook = '') {
+  function newClip(presetHook = '', initialStatus: Clip['status'] = 'Ideia') {
     setEditing({
       id: crypto.randomUUID(),
       title: '',
       platform: network !== 'Todas' ? (network as Clip['platform']) : 'TikTok',
-      status: 'Ideia',
+      status: initialStatus,
       origin: 'Orgânico',
       date: new Date().toLocaleDateString('sv-SE', {
         timeZone: 'America/Sao_Paulo',
@@ -548,32 +548,31 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     [state.clips]
   );
 
-  const groups = useMemo(
-    () =>
-      Object.values(
-        scheduled.reduce<Record<string, Clip[]>>((o, c) => {
-          (o[c.date + c.time + c.title] ??= []).push(c);
-          return o;
-        }, {})
-      ),
-    [scheduled]
-  );
-
   const avgWatchOverall = watchAverage(measured);
   const unknownCount = filtered.filter(
     (c) => c.status === 'Publicado' && c.origin === 'Não separado'
   ).length;
-  const currentWeek = weekBounds(
-    new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
-  );
+  const now = new Date();
+  const todayBrt = now.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const currentWeek = weekBounds(todayBrt);
   const networkScheduled = scheduled.filter(
     (c) => network === 'Todas' || c.platform === network
   );
   const weeklyScheduled = networkScheduled.filter(
     (c) => c.date >= currentWeek.start && c.date <= currentWeek.end
   );
-  const weeklyCount = new Set(weeklyScheduled.map((c) => c.date + c.time + c.title)).size;
-  const plannedCount = new Set(networkScheduled.map((c) => c.date + c.time + c.title)).size;
+  const goalClips = tab === 'overview' ? scheduled.filter(c => c.date >= currentWeek.start && c.date <= currentWeek.end) : weeklyScheduled;
+  const weeklyCount = new Set(goalClips.map(c => JSON.stringify([c.date, c.time, c.title]))).size;
+  const groupSchedule = (clips: Clip[]) => Object.values(
+    clips.reduce<Record<string, Clip[]>>((byEvent, clip) => {
+      (byEvent[JSON.stringify([clip.date, clip.time, clip.title])] ??= []).push(clip);
+      return byEvent;
+    }, {})
+  );
+  const groups = groupSchedule(scheduled);
+  const visibleGroups = network === 'Todas' ? groups : groupSchedule(networkScheduled);
+  const plannedCount = visibleGroups.length;
+  const timeBrt = now.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const plannedDurations = durationSummary(networkScheduled);
   const publishedDurations = durationSummary(
     filtered.filter((c) => c.status === 'Publicado')
@@ -709,7 +708,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
     },
     {
       id: 'calendar',
-      label: 'Agenda da semana',
+      label: 'Agenda',
       shortLabel: 'Agenda',
       icon: CalendarDays,
       badge: groups.length,
@@ -741,25 +740,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               setTab('overview');
             }}
             className="flex items-center gap-3 group"
-            aria-label="Jamal Studio Pro"
+            aria-label="Jamal Studio, início"
           >
-            <span
-              className="w-10 h-10 rounded-xl text-white grid place-items-center text-xl font-black shadow-lg group-hover:scale-105 transition-transform"
-              style={{
-                background: 'var(--accent)',
-                boxShadow: 'none',
-              }}
-            >
-              J
-            </span>
-            <div>
-              <span className="text-base font-extrabold tracking-wide block leading-none text-white">
-                JAMAL STUDIO
-              </span>
-              <small className="text-[10px] font-semibold tracking-widest text-slate-400 block mt-1">
-                CREATOR WORKSPACE
-              </small>
-            </div>
+            <img className="studio-nav-brandmark" src="/icon-192.png" alt="" width="38" height="38" />
+            <span className="studio-nav-brandname">Jamal Studio</span>
           </a>
 
           <div className="mobile-header-actions"><button aria-label="Buscar no estúdio" onClick={() => setCommandOpen(true)}><Search size={19}/></button><button aria-label="Criar conteúdo" disabled={loading||busy} onClick={() => newClip()}><Plus size={21}/></button><button aria-label="Opções do estúdio" onClick={() => setMobileMenuOpen(true)}><Menu size={20}/></button></div>
@@ -1005,68 +989,32 @@ export default function Dashboard({ preview }: { preview: boolean }) {
         </header>
 
         <div className="dashboard-content mx-auto p-4 sm:p-8 space-y-6">
-          {/* Hero Row */}
-          <div className={cx("dashboard-hero flex flex-col md:flex-row md:items-end justify-between gap-4", tab === "overview" && "studio-home-intro")}>
-            <div>
-              <div className="studio-eyebrow"><span /> JAMAL / CREATOR STUDIO</div>
-              <h1 className="dashboard-title font-extrabold tracking-tight text-white">
-                {tab === 'overview'
-                  ? 'Seu conteúdo. Próximo nível.'
-                  : tab === 'content'
-                  ? 'Tudo o que você cria, aqui.'
-                  : tab === 'calendar'
-                  ? 'Uma agenda. Mais constância.'
-                  : tab === 'generator'
-                  ? 'Estúdio de cortes'
-                  : tab === 'audience'
-                  ? 'Audiência e resultados'
-                  : 'Descubra o que funciona.'}
-              </h1>
-              <p className="dashboard-subtitle text-sm mt-1.5">
-                {tab === 'overview'
-                  ? 'Da sua próxima jogada ao próximo post. Produção, agenda e resultados em um só lugar.'
-                  : tab === 'content'
-                  ? 'Organize seus vídeos, acompanhe a produção e encontre o próximo a publicar.'
-                  : tab === 'calendar'
-                  ? 'Agenda em horário de Brasília (BRT), sincronizada entre celular e computador.'
-                  : tab === 'generator'
-                  ? 'Analise suas lives e acompanhe cada etapa até os cortes aprovados, com áudio original.'
-                  : tab === 'audience'
-                  ? 'Consulte seguidores, visualizações e a data de cada fonte, sem confundir consulta recente com dado atualizado.'
-                  : 'Experimentos práticos com uma mudança por vez e taxas auditadas.'}
-              </p>
-            </div>
-
-            {tab === 'overview' && <div className="studio-reel" aria-hidden="true"><div className="studio-reel-frame"><span>JAMAL ORIGINALS</span><Clapperboard size={42} strokeWidth={1.2}/><b>PLAY. CREATE.<br/>REPEAT.</b><small>LIVE → CLIP → POST</small></div></div>}
-            {tab === 'generator' && <div className="studio-hero-mark" aria-hidden="true"><Clapperboard size={64} strokeWidth={1} /><span>CAPTURE THE MOMENT</span></div>}
-            {/* Global Network Segmented Filter */}
-            {tab !== 'generator' && (
-              <div
-                className="studio-network-filter inline-flex p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--line)] self-start"
-                role="group"
-                aria-label="Filtrar rede"
-              >
-                {(['Todas', ...platforms] as const).map((n) => {
-                  const active = network === n;
-                  return (
-                    <button
-                      key={n}
-                      onClick={() => setNetwork(n)}
-                      className={cx(
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
-                        active
-                          ? 'bg-[var(--panel-hover)] text-white shadow-sm border border-white/15'
-                          : 'text-slate-400 hover:text-white'
-                      )}
-                    >
-                      {n !== 'Todas' && <PlatformIcon name={n} size={12} />}
-                      {n === 'Todas' ? 'Todas' : n}
-                    </button>
-                  );
-                })}
+          {tab !== 'overview' && (
+            <header className="dashboard-hero studio-page-heading">
+              <div>
+                <h1 className="dashboard-title font-extrabold tracking-tight text-white">
+                  {nav.find(item => item.id === tab)?.label}
+                </h1>
+                <p className="dashboard-subtitle">
+                  {tab === 'content' && 'Encontre e organize seus conteúdos por etapa de produção.'}
+                  {tab === 'calendar' && 'Publicações agendadas no horário de Brasília.'}
+                  {tab === 'generator' && 'Envie uma live, acompanhe a análise e revise os cortes recebidos.'}
+                  {tab === 'audience' && 'Acompanhe as coletas por rede e os resultados do seu catálogo.'}
+                  {tab === 'tests' && 'Compare formatos e ganchos com os resultados registrados.'}
+                </p>
               </div>
-            )}
-          </div>
+              {(tab === 'content' || tab === 'calendar' || tab === 'tests') && (
+                <div className="studio-network-filter" role="group" aria-label="Filtrar registros por rede">
+                  {(['Todas', ...platforms] as const).map(n => (
+                    <button key={n} aria-pressed={network === n} onClick={() => setNetwork(n)}>
+                      {n !== 'Todas' && <PlatformIcon name={n} size={13} />}
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </header>
+          )}
 
           {/* Banners & Toasts */}
           {preview && (
@@ -1119,17 +1067,26 @@ export default function Dashboard({ preview }: { preview: boolean }) {
             />
           )}
 
-          {tab === 'overview' && <StudioHome state={state} loading={loading} onStage={stage => {setStatus(stage);setSearch('');setOrigin('Todas');setNetwork('Todas');setTab('content')}} onOpen={screen => {setNetwork('Todas');setTab(screen)}} onEdit={setEditing} onNew={() => newClip()}/>}
+          {tab === 'overview' && <StudioHome state={state} loading={loading} weeklyCount={weeklyCount} onStage={stage => {setStatus(stage);setSearch('');setOrigin('Todas');setNetwork('Todas');setTab('content')}} onOpen={screen => {setNetwork('Todas');if(screen==='content'){setStatus('Todos');setSearch('');setOrigin('Todas')}setTab(screen)}} onEdit={setEditing} onNew={() => newClip()}/>}
           {/* AUDIENCE AND ANALYTICS */}
           {tab === 'audience' && (
             <div className="studio-overview space-y-6" key="audience">
               <Channels
                 preview={preview}
-                clips={state.clips}
                 onCuts={() => setTab('generator')}
               />
                             <details className="pro-integrations"><summary>Conexão Instagram e TikTok · configurar ou conferir</summary><MetricoolLink /></details>
-<details className="studio-catalogue-insights"><summary><BarChart3 size={17}/><span>Resultados do catálogo e retenção<small>Métricas registradas nos conteúdos, separadas dos totais recebidos das redes.</small></span><ChevronRight size={17}/></summary><div className="space-y-6">              <div id="studio-performance" className="studio-section-heading"><div><span className="studio-eyebrow">PERFORMANCE</span><h2>O que seu conteúdo está gerando</h2></div><span>Resultados registrados no painel</span></div>
+<details className="studio-catalogue-insights"><summary><BarChart3 size={17}/><span>Resultados do catálogo e retenção<small>Métricas registradas nos conteúdos, separadas dos totais recebidos das redes.</small></span><ChevronRight size={17}/></summary><div className="space-y-6">              <div id="studio-performance" className="studio-section-heading">
+                <h2>Resultados registrados no painel</h2>
+                <div className="studio-network-filter" role="group" aria-label="Rede das métricas do catálogo">
+                  {(['Todas', ...platforms] as const).map(n => (
+                    <button key={n} aria-pressed={network === n} onClick={() => setNetwork(n)}>
+                      {n !== 'Todas' && <PlatformIcon name={n} size={13} />}
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {/* 4 KPI CARDS */}
               <div className="dashboard-kpi-grid grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {/* KPI 1 */}
@@ -2192,7 +2149,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </span>
                   <div>
                     <h2 className="text-sm font-bold text-white">
-                      {groups.length} cortes únicos · {scheduled.length} publicações agendadas
+                      {loading ? 'Carregando agenda…' : `${visibleGroups.length} cortes únicos · ${networkScheduled.length} publicações agendadas`}
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Horário de Brasília (BRT). Confirme a publicação após postar na rede.
@@ -2200,7 +2157,8 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   </div>
                 </div>
                 <button
-                  onClick={() => newClip('Confronto no primeiro segundo')}
+                  onClick={() => newClip('', 'Agendado')}
+                  disabled={loading}
                   className="primary self-start sm:self-auto"
                 >
                   <Plus size={15} /> Agendar novo corte
@@ -2208,12 +2166,10 @@ export default function Dashboard({ preview }: { preview: boolean }) {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {groups
-                  .filter(
-                    (g) =>
-                      network === 'Todas' || g.some((c) => c.platform === network)
-                  )
-                  .map((g, idx) => (
+                {visibleGroups.map(g => {
+                  const clip = g[0];
+                  const past = clip.date < todayBrt || (clip.date === todayBrt && clip.time !== '' && clip.time < timeBrt);
+                  return (
                     <section
                       key={g[0].id}
                       className="rounded-2xl bg-[var(--panel)] border border-[var(--line)] overflow-hidden flex flex-col justify-between"
@@ -2230,28 +2186,26 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           </div>
                           <div className="text-right">
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--panel)] border border-[var(--line-strong)] text-xs font-bold text-[var(--accent-light)] tabular-nums">
-                              <Clock3 size={13} /> {g[0].time} BRT
+                              <Clock3 size={13} /> {clip.time ? `${clip.time} BRT` : 'Sem horário'}
                             </span>
                             <span className="block text-[11px] text-slate-400 mt-1 tabular-nums">
-                              Corte #{idx + 1} · {fmt(g[0].duration, 2)}s
+                              {clip.duration === null ? 'Duração indisponível' : `${fmt(clip.duration, 2)} s`}
                             </span>
                           </div>
                         </div>
 
                         <div className="p-5 space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <StatusBadge name="Agendado" />
+                            {past ? <span className="studio-past-schedule">Horário passado</span> : <StatusBadge name="Agendado" />}
                             <OriginBadge name={g[0].origin} />
                           </div>
                           <h3 className="text-base font-bold text-white leading-snug">
                             {g[0].title}
                           </h3>
-                          <div className="p-3 rounded-xl bg-[var(--side)] border border-[var(--line)] text-xs text-slate-300">
-                            <span className="text-slate-400 block text-[11px] uppercase font-bold mb-0.5">
-                              Gancho de abertura (0:00 - 0:02):
-                            </span>
-                            ⚡ {g[0].hook || 'Ação imediata'}
-                          </div>
+                          {clip.hook && <div className="p-3 rounded-xl bg-[var(--side)] border border-[var(--line)] text-xs text-slate-300">
+                            <span className="text-slate-400 block text-[11px] font-bold mb-1">Gancho de abertura</span>
+                            {clip.hook}
+                          </div>}
                         </div>
                       </div>
 
@@ -2259,11 +2213,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                           Canais desta publicação:
                         </p>
-                        {g
-                          .filter(
-                            (c) => network === 'Todas' || c.platform === network
-                          )
-                          .map((c) => (
+                        {g.map(c => (
                             <div
                               key={c.id}
                               className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--line)]"
@@ -2293,11 +2243,18 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                           ))}
                       </div>
                     </section>
-                  ))}
+                  );
+                })}
               </div>
 
-              {!groups.length && (
-                <div className="studio-empty-state"><span className="studio-empty-art"><CalendarDays size={34} strokeWidth={1.3}/></span><h3>Espaço para o seu próximo destaque</h3><p>Defina o dia e a hora de um conteúdo para visualizar sua agenda. O painel organiza o planejamento; a publicação é feita por você na rede.</p><button className="primary" onClick={() => newClip('')}><Plus size={16}/> Planejar conteúdo</button></div>
+              {!loading && !visibleGroups.length && (
+                <div className="studio-empty-state">
+                  <span className="studio-empty-art"><CalendarDays size={34} strokeWidth={1.3}/></span>
+                  <h3>{network === 'Todas' ? 'Nenhuma publicação agendada' : `Nenhuma publicação agendada no ${network}`}</h3>
+                  <p>Defina o dia e o horário para adicionar uma publicação à agenda.</p>
+                  {network !== 'Todas' && groups.length > 0 &&
+                    <button className="secondary" onClick={() => setNetwork('Todas')}>Ver todas as redes</button>}
+                </div>
               )}
             </div>
           )}
@@ -2310,10 +2267,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 text-[var(--accent-light)] text-xs font-bold uppercase tracking-wider">
-                        Experimento 01 · Plano de teste
-                      </span>
-                      <span className="text-3xl font-black text-indigo-500/25 tabular-nums">
-                        01
+                        Teste de abertura
                       </span>
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
@@ -2368,10 +2322,7 @@ export default function Dashboard({ preview }: { preview: boolean }) {
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 text-xs font-bold uppercase tracking-wider">
-                        Experimento 02 · Próxima Safra
-                      </span>
-                      <span className="text-3xl font-black text-slate-700 tabular-nums">
-                        02
+                        Teste de formato
                       </span>
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
