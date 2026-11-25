@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {ArrowUpRight,Clapperboard,Play,Plus,CalendarDays,Layers,Check,BarChart3,Search,LayoutGrid,List,FolderOpen,X,Link2,Film,ArrowDownWideNarrow} from 'lucide-react';
+import {ArrowUpRight,Clapperboard,Plus,CalendarDays,Layers,Check,BarChart3,Search,LayoutGrid,List,X,Link2,Film,ArrowDownWideNarrow} from 'lucide-react';
 import MobileSheet from './mobile-sheet';
-import type {Clip,State} from '@/lib/model';
+import {platforms,statuses,type Clip,type State} from '@/lib/model';
 type Screen='generator'|'content'|'calendar'|'audience';
 function Cover({clip,preview=false}:{clip:Clip;preview?:boolean}){
  const [failed,setFailed]=useState(false);
@@ -11,36 +11,85 @@ function Cover({clip,preview=false}:{clip:Clip;preview?:boolean}){
   {clip.duration!==null&&<span className="media-cover-duration">{Math.floor(clip.duration/60)}:{Math.floor(clip.duration%60).toString().padStart(2,'0')}</span>}
  </div>;
 }
-export default function StudioHome({state,loading,onOpen,onEdit,onNew,onStage}:{state:State;loading:boolean;onOpen:(screen:Screen)=>void;onEdit:(clip:Clip)=>void;onNew:()=>void;onStage:(stage:Clip['status'])=>void}){
+export default function StudioHome({state,loading,weeklyCount,onOpen,onEdit,onNew,onStage}:{state:State;loading:boolean;weeklyCount:number;onOpen:(screen:Screen)=>void;onEdit:(clip:Clip)=>void;onNew:()=>void;onStage:(stage:Clip['status'])=>void}){
  const [query,setQuery]=useState(''),[stage,setStage]=useState('Todos'),[view,setView]=useState<'grid'|'list'>('grid'),[sort,setSort]=useState('date'),[selected,setSelected]=useState<string|null>(null),[limit,setLimit]=useState(12);
+ const [network,setNetwork]=useState<(typeof platforms)[number]|'Todas'>('Todas');
  const workspace=useRef<HTMLDivElement>(null);
  const [compact,setCompact]=useState(false);
  useEffect(()=>{const node=workspace.current;if(!node)return;const update=()=>setCompact(node.getBoundingClientRect().width<=800);const observer=new ResizeObserver(update);observer.observe(node);update();return()=>observer.disconnect()},[]);
  useEffect(()=>{try{if(localStorage.getItem('jamal_workspace_view')==='list')setView('list')}catch{}},[]);
  const clip=state.clips.find(c=>c.id===selected);
- const matches=state.clips.filter(c=>(stage==='Todos'||c.status===stage)&&`${c.title} ${c.platform} ${c.notes}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'pt-BR'):sort==='views'?(b.views??-1)-(a.views??-1):(b.date+b.time).localeCompare(a.date+a.time));
- const counts=(status:string)=>loading?'—':status==='Todos'?state.clips.length:state.clips.filter(c=>c.status===status).length;
- const upcoming=state.clips.filter(c=>c.status==='Agendado'&&c.date>=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,3);
- function select(id:string){setSelected(id)}
+ const collection=state.clips.filter(clip=>network==='Todas'||clip.platform===network);
+ const search=query.trim().toLocaleLowerCase('pt-BR');
+ const matches=collection.filter(c=>(stage==='Todos'||c.status===stage)&&
+  `${c.title} ${c.hook} ${c.platform} ${c.notes}`.toLocaleLowerCase('pt-BR').includes(search)
+ ).sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'pt-BR'):sort==='views'?(b.views??-1)-(a.views??-1):(b.date+b.time).localeCompare(a.date+a.time));
+ const counts=(status:string)=>loading?'—':status==='Todos'?collection.length:collection.filter(c=>c.status===status).length;
+ const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'});
+ const timeFormatter=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const now=new Date();
+ const today=dateFormatter.format(now);
+ const time=timeFormatter.format(now);
+ const scheduled=state.clips.filter(c=>c.status==='Agendado').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ const overdue=scheduled.filter(c=>c.date<today||(c.date===today&&c.time&&c.time<time));
+ const upcoming=scheduled.find(c=>c.date>today||(c.date===today&&(!c.time||c.time>=time)));
+ const production=[
+  {status:'Em edição',label:'Em edição',icon:Layers},
+  {status:'Pronto',label:'Prontos',icon:Check},
+  {status:'Agendado',label:'Agendados',icon:CalendarDays},
+  {status:'Publicado',label:'Publicados',icon:BarChart3},
+ ] as const;
+ const filtersActive=Boolean(search||stage!=='Todos'||network!=='Todas');
+ function resetFilters(){setQuery('');setStage('Todos');setNetwork('Todas');setLimit(12)}
+ function selectStage(status:string){setStage(status);setLimit(12);setSelected(null)}
  function changeView(next:'grid'|'list'){setView(next);try{localStorage.setItem('jamal_workspace_view',next)}catch{}}
  const inspectorContent=<>
-   <header><span>{clip?'Detalhes do conteúdo':'Seu workspace'}</span>{clip?<button aria-label="Fechar detalhes do conteúdo" onClick={()=>setSelected(null)}><X size={15}/></button>:<Layers size={15}/>}</header>
-   {clip?<><div className="media-inspector-preview">{clip.assetId?<video key={clip.id} src={`/api/generator/file?id=${clip.assetId}`} controls playsInline preload="metadata"/>:<Cover clip={clip}/>}</div><div className="media-inspector-content"><h2>{clip.title}</h2><span className="media-asset-status" data-status={clip.status}><i/>{clip.status}</span><dl><div><dt>Rede</dt><dd>{clip.platform}</dd></div><div><dt>Data</dt><dd>{new Date(clip.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</dd></div><div><dt>Duração</dt><dd>{clip.duration===null?'Não informada':`${clip.duration.toLocaleString('pt-BR')} s`}</dd></div><div><dt>Visualizações registradas</dt><dd>{clip.views===null?'Não informadas':clip.views.toLocaleString('pt-BR')}</dd></div><div><dt>Origem</dt><dd>{clip.origin}</dd></div></dl>{clip.hook&&<p><b>Gancho</b>{clip.hook}</p>}{clip.notes&&<p><b>Observações</b>{clip.notes}</p>}<button className="primary" onClick={()=>{if(compact)setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={14}/></button>{clip.url&&<a className="secondary" href={clip.url} target="_blank" rel="noreferrer">Abrir publicação <ArrowUpRight size={13}/></a>}</div></>:<div className="media-inspector-content"><div className="media-workspace-avatar"><span>J</span><h2>Jamal Studio<small>Produção de conteúdo</small></h2></div><div className="media-inspector-stages">{[{status:'Em edição' as const,label:'Em edição',icon:Layers},{status:'Pronto' as const,label:'Prontos para revisar',icon:Check},{status:'Publicado' as const,label:'Publicados',icon:BarChart3}].map(item=><button key={item.status} onClick={()=>onStage(item.status)}><item.icon size={14}/><span>{item.label}</span><b>{counts(item.status)}</b></button>)}</div><section className="media-inspector-agenda"><h3><CalendarDays size={14}/> Próximas publicações</h3>{upcoming.length?upcoming.map(c=><button key={c.id} onClick={()=>onEdit(c)}><span>{c.title}</span><small>{c.date.split('-').reverse().join('/')} {c.time}</small></button>):<p>Nenhuma publicação agendada a partir de hoje.</p>}<button onClick={()=>onOpen('calendar')}>Ver agenda <ArrowUpRight size={12}/></button></section><button className="media-inspector-analytics" onClick={()=>onOpen('audience')}><BarChart3 size={16}/><span>Audiência e resultados<small>Seguidores, views e datas da fonte</small></span><ArrowUpRight size={14}/></button><p className="media-inspector-hint">Selecione um conteúdo para conferir os dados e abrir a edição.</p></div>}
+   <header><span>{clip?'Detalhes do conteúdo':'Detalhes do acervo'}</span>{clip?<button aria-label="Fechar detalhes do conteúdo" onClick={()=>setSelected(null)}><X size={15}/></button>:<Layers size={15}/>}</header>
+   {clip?<><div className="media-inspector-preview">{clip.assetId?<video key={clip.id} src={`/api/generator/file?id=${clip.assetId}`} controls playsInline preload="metadata"/>:<Cover key={clip.id} clip={clip}/>}</div><div className="media-inspector-content"><h2>{clip.title}</h2><span className="media-asset-status" data-status={clip.status}><i/>{clip.status}</span><dl><div><dt>Rede</dt><dd>{clip.platform}</dd></div><div><dt>Data</dt><dd>{new Date(clip.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</dd></div><div><dt>Duração</dt><dd>{clip.duration===null?'Não informada':`${clip.duration.toLocaleString('pt-BR')} s`}</dd></div><div><dt>Visualizações registradas</dt><dd>{clip.views===null?'Não informadas':clip.views.toLocaleString('pt-BR')}</dd></div><div><dt>Origem</dt><dd>{clip.origin}</dd></div></dl>{clip.hook&&<p><b>Gancho</b>{clip.hook}</p>}{clip.notes&&<p><b>Observações</b>{clip.notes}</p>}<button className="primary" onClick={()=>{if(compact)setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={14}/></button>{clip.url&&<a className="secondary" href={clip.url} target="_blank" rel="noreferrer">Abrir publicação <ArrowUpRight size={13}/></a>}</div></>:null}
   </>;
  return <div className="media-workspace" ref={workspace}>
-  <header className="media-workspace-header"><div><span><FolderOpen size={14}/> JAMAL / WORKSPACE</span><h1>Conteúdos do estúdio</h1><p>Seu acervo, do primeiro rascunho à publicação.</p></div><div><button className="secondary" onClick={onNew} disabled={loading}><Plus size={14}/> Conteúdo</button><button className="primary" onClick={()=>onOpen('generator')}><Clapperboard size={15}/> Analisar live</button></div></header>
-  <div className={`media-workspace-body ${compact?'is-compact':''}`}><section className="media-browser" aria-label="Conteúdos do workspace">
-   <div className="media-collection-tabs" role="group" aria-label="Coleção do workspace">{[{id:'Todos',label:'Todos'},{id:'Em edição',label:'Em edição'},{id:'Pronto',label:'Prontos'},{id:'Publicado',label:'Publicados'}].map(t=><button key={t.id} onClick={()=>{setStage(t.id);setLimit(12)}} aria-pressed={stage===t.id}>{t.label}<span>{counts(t.id)}</span></button>)}</div>
-   <div className="media-toolbar"><label><Search size={15}/><input aria-label="Buscar no workspace" placeholder="Buscar no estúdio…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(12)}}/>{query&&<button aria-label="Limpar busca do workspace" onClick={()=>setQuery('')}><X size={13}/></button>}</label><div><label className="media-sort"><ArrowDownWideNarrow size={14}/><select aria-label="Ordenar conteúdos do workspace" value={sort} onChange={e=>setSort(e.target.value)}><option value="date">Data do conteúdo</option><option value="title">Título A–Z</option><option value="views">Visualizações</option></select></label><div className="media-view-toggle" role="group" aria-label="Visualização do workspace"><button aria-label="Ver em grade" aria-pressed={view==='grid'} onClick={()=>changeView('grid')}><LayoutGrid size={15}/></button><button aria-label="Ver em lista" aria-pressed={view==='list'} onClick={()=>changeView('list')}><List size={16}/></button></div></div></div>
-   <div className={`media-result-count ${!query&&stage==='Todos'?'is-unfiltered':''}`} role="status">{loading?'Carregando acervo…':`${matches.length} ${matches.length===1?'conteúdo':'conteúdos'}`}<span>Workspace privado</span></div>
-   <div className={`media-assets is-${view}`}>
-    {matches.slice(0,limit).map((c,i)=><button className={`media-asset ${selected===c.id?'is-selected':''}`} key={c.id} aria-label={`Selecionar ${c.title}`} aria-pressed={selected===c.id} onClick={()=>select(c.id)} onDoubleClick={()=>onEdit(c)}><Cover clip={c} preview={i<6&&view==='grid'}/><span className="media-asset-copy"><b>{c.title}</b><small>{c.platform} · {new Date(c.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></span><span className="media-asset-status" data-status={c.status}><i/>{c.status}</span></button>)}
-    {stage==='Todos'&&!query&&<button className="media-new-asset" onClick={onNew} disabled={loading}><span><Plus size={24} strokeWidth={1}/></span><b>Adicionar conteúdo</b><small>Registrar uma ideia ou publicação</small></button>}
-   </div>
-   {!loading&&!matches.length&&(stage!=='Todos'||query)&&<div className="media-no-results"><Search size={24}/><h2>Nenhum conteúdo encontrado</h2><p>Experimente outro título ou volte para todos os conteúdos.</p><button className="secondary" onClick={()=>{setQuery('');setStage('Todos')}}>Limpar filtros</button></div>}
-   {!loading&&matches.length>limit&&<button className="media-load-more secondary" onClick={()=>setLimit(n=>n+12)}>Mostrar mais conteúdos</button>}
-   <footer className="media-browser-footer"><span>Selecione um item para ver os detalhes.</span><button onClick={()=>onOpen('content')}>Abrir gestão completa <ArrowUpRight size={13}/></button></footer>
+  <section className="studio-desk" aria-label="Painel de produção">
+   <header className="studio-desk-intro">
+    <h1>Mesa de produção</h1>
+    <p>Organize seus conteúdos, revise os cortes e planeje a próxima publicação.</p>
+    <div className="studio-desk-actions">
+     <button className="primary" onClick={()=>onOpen('generator')}><Clapperboard size={17}/> Analisar live</button>
+     <button className="secondary" onClick={onNew} disabled={loading}><Plus size={17}/> Novo conteúdo</button>
+    </div>
+   </header>
+
   </section>
-  {compact&&clip?<MobileSheet title="Detalhes do conteúdo" onClose={()=>setSelected(null)} footer={<button className="primary" onClick={()=>{setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={16}/></button>}><div className="media-inspector-details">{inspectorContent}</div></MobileSheet>:<aside className="media-inspector" aria-label="Detalhes do workspace">{inspectorContent}</aside>}</div>
+  <section className="studio-stage-strip" aria-label="Etapas da produção">
+   {production.map(({status,label,icon:Icon})=><button key={status} onClick={()=>onStage(status)}>
+    <span className="studio-stage-icon"><Icon size={19}/></span><b>{loading?'—':state.clips.filter(c=>c.status===status).length}</b><span className="studio-stage-label">{label}</span><ArrowUpRight className="studio-stage-arrow" size={17}/>
+   </button>)}
+  </section>
+  <div className={`media-workspace-body ${compact?'is-compact':''}`}><section className="media-browser" aria-label="Acervo do estúdio">
+   <div className="studio-desk-library-heading"><h2>Acervo do estúdio</h2><button className="studio-desk-link" onClick={()=>onOpen('content')}>Abrir biblioteca <ArrowUpRight size={15}/></button></div>
+   <div className="media-collection-tabs" role="group" aria-label="Etapa no acervo">{(['Todos',...statuses] as const).map(item=><button key={item} onClick={()=>selectStage(item)} aria-pressed={stage===item}>{item}<span>{counts(item)}</span></button>)}</div>
+   <div className="media-toolbar"><label><Search size={15}/><input aria-label="Buscar no workspace" placeholder="Buscar no estúdio…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(12);setSelected(null)}}/>{query&&<button aria-label="Limpar busca do workspace" onClick={()=>{setQuery('');setLimit(12)}}><X size={13}/></button>}</label><div><select className="media-network-select" aria-label="Rede no acervo" value={network} onChange={e=>{setNetwork(e.target.value as typeof network);setLimit(12);setSelected(null)}}><option>Todas</option>{platforms.map(item=><option key={item}>{item}</option>)}</select><label className="media-sort"><ArrowDownWideNarrow size={14}/><select aria-label="Ordenar conteúdos do workspace" value={sort} onChange={e=>setSort(e.target.value)}><option value="date">Data do conteúdo</option><option value="title">Título A–Z</option><option value="views">Visualizações</option></select></label><div className="media-view-toggle" role="group" aria-label="Visualização do workspace"><button aria-label="Ver em grade" aria-pressed={view==='grid'} onClick={()=>changeView('grid')}><LayoutGrid size={15}/></button><button aria-label="Ver em lista" aria-pressed={view==='list'} onClick={()=>changeView('list')}><List size={16}/></button></div></div></div>
+   <div className={`media-result-count ${!filtersActive?'is-unfiltered':''}`} role="status">{loading?'Carregando acervo…':`${matches.length} ${matches.length===1?'conteúdo':'conteúdos'}`}</div>
+   <div className={`media-assets is-${view}`}>
+    {matches.slice(0,limit).map((c,i)=><button className={`media-asset ${selected===c.id?'is-selected':''}`} key={c.id} aria-label={`Selecionar ${c.title}`} aria-pressed={selected===c.id} onClick={()=>setSelected(c.id)} onDoubleClick={()=>onEdit(c)}><Cover key={c.assetId} clip={c} preview={i<6&&view==='grid'}/><span className="media-asset-copy"><b>{c.title}</b><small>{c.platform} · {new Date(c.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></span><span className="media-asset-status" data-status={c.status}><i/>{c.status}</span></button>)}
+    {!filtersActive&&<button className="media-new-asset" onClick={onNew} disabled={loading}><span><Plus size={24} strokeWidth={1}/></span><b>Adicionar conteúdo</b><small>Registrar uma ideia ou publicação</small></button>}
+   </div>
+   {!loading&&!matches.length&&filtersActive&&<div className="media-no-results"><Search size={24}/><h2>Nenhum conteúdo encontrado</h2><p>Experimente outro título ou volte para todos os conteúdos.</p><button className="secondary" onClick={resetFilters}>Limpar filtros</button></div>}
+   {!loading&&matches.length>limit&&<button className="media-load-more secondary" onClick={()=>setLimit(n=>n+12)}>Mostrar mais conteúdos</button>}
+  </section>
+  <aside className="studio-desk-rail" aria-label="Agenda e detalhes do acervo">
+   <section className="studio-desk-agenda" aria-label="Agenda de produção">
+    <div className="studio-desk-agenda-heading"><h2><CalendarDays size={17}/> Próxima publicação</h2><button className="studio-desk-link" onClick={()=>onOpen('calendar')}>Ver agenda <ArrowUpRight size={15}/></button></div>
+    {loading?<p role="status">Carregando agenda…</p>:upcoming?<button className="studio-desk-next" onClick={()=>onEdit(upcoming)}>
+     <span className="studio-desk-date"><b>{upcoming.date.slice(8)}</b><small>{new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'UTC'}).format(new Date(upcoming.date+'T12:00:00Z')).replace('.','')}</small></span>
+     <span className="studio-desk-event"><b>{upcoming.title}</b><small>{upcoming.platform}{upcoming.time?' · '+upcoming.time+' BRT':''}</small></span><ArrowUpRight size={16}/>
+    </button>:<p>Nenhuma publicação futura na agenda.</p>}
+    {!loading&&overdue.length>0&&<p className="studio-desk-overdue">{overdue.length} {overdue.length===1?'agendamento com horário passado':'agendamentos com horário passado'}</p>}
+    <div className="studio-desk-goal"><span>Meta de agendamentos da semana <b>{loading?'—':weeklyCount} / {state.weeklyGoal}</b></span>
+     <progress aria-label="Meta de agendamentos da semana" max={state.weeklyGoal} value={loading?undefined:Math.min(weeklyCount,state.weeklyGoal)}/></div>
+   </section>
+   {!compact&&clip&&<section className="media-inspector" aria-label="Detalhes do conteúdo">{inspectorContent}</section>}
+  </aside>
+  {compact&&clip&&<MobileSheet title="Detalhes do conteúdo" onClose={()=>setSelected(null)} footer={<button className="primary" onClick={()=>{setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={16}/></button>}><div className="media-inspector-details">{inspectorContent}</div></MobileSheet>}
+  </div>
  </div>;
 }
