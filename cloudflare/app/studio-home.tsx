@@ -45,10 +45,7 @@ export default function StudioHome({state,loading,weeklyCount,onOpen,onEdit,onNe
  function changeView(next:'grid'|'list'){setView(next);try{localStorage.setItem('jamal_workspace_view',next)}catch{}}
  const inspectorContent=<>
    <header><span>{clip?'Detalhes do conteúdo':'Detalhes do acervo'}</span>{clip?<button aria-label="Fechar detalhes do conteúdo" onClick={()=>setSelected(null)}><X size={15}/></button>:<Layers size={15}/>}</header>
-   {clip?<><div className="media-inspector-preview">{clip.assetId?<video key={clip.id} src={`/api/generator/file?id=${clip.assetId}`} controls playsInline preload="metadata"/>:<Cover key={clip.id} clip={clip}/>}</div><div className="media-inspector-content"><h2>{clip.title}</h2><span className="media-asset-status" data-status={clip.status}><i/>{clip.status}</span><dl><div><dt>Rede</dt><dd>{clip.platform}</dd></div><div><dt>Data</dt><dd>{new Date(clip.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</dd></div><div><dt>Duração</dt><dd>{clip.duration===null?'Não informada':`${clip.duration.toLocaleString('pt-BR')} s`}</dd></div><div><dt>Visualizações registradas</dt><dd>{clip.views===null?'Não informadas':clip.views.toLocaleString('pt-BR')}</dd></div><div><dt>Origem</dt><dd>{clip.origin}</dd></div></dl>{clip.hook&&<p><b>Gancho</b>{clip.hook}</p>}{clip.notes&&<p><b>Observações</b>{clip.notes}</p>}<button className="primary" onClick={()=>{if(compact)setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={14}/></button>{clip.url&&<a className="secondary" href={clip.url} target="_blank" rel="noreferrer">Abrir publicação <ArrowUpRight size={13}/></a>}</div></>:<div className="media-inspector-content">
-    <p className="media-inspector-hint">Selecione um conteúdo para conferir os dados e abrir a edição.</p>
-    <button className="media-inspector-analytics" onClick={()=>onOpen('audience')}><BarChart3 size={16}/><span>Audiência e resultados<small>Seguidores, views e datas da fonte</small></span><ArrowUpRight size={14}/></button>
-   </div>}
+   {clip?<><div className="media-inspector-preview">{clip.assetId?<video key={clip.id} src={`/api/generator/file?id=${clip.assetId}`} controls playsInline preload="metadata"/>:<Cover key={clip.id} clip={clip}/>}</div><div className="media-inspector-content"><h2>{clip.title}</h2><span className="media-asset-status" data-status={clip.status}><i/>{clip.status}</span><dl><div><dt>Rede</dt><dd>{clip.platform}</dd></div><div><dt>Data</dt><dd>{new Date(clip.date+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</dd></div><div><dt>Duração</dt><dd>{clip.duration===null?'Não informada':`${clip.duration.toLocaleString('pt-BR')} s`}</dd></div><div><dt>Visualizações registradas</dt><dd>{clip.views===null?'Não informadas':clip.views.toLocaleString('pt-BR')}</dd></div><div><dt>Origem</dt><dd>{clip.origin}</dd></div></dl>{clip.hook&&<p><b>Gancho</b>{clip.hook}</p>}{clip.notes&&<p><b>Observações</b>{clip.notes}</p>}<button className="primary" onClick={()=>{if(compact)setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={14}/></button>{clip.url&&<a className="secondary" href={clip.url} target="_blank" rel="noreferrer">Abrir publicação <ArrowUpRight size={13}/></a>}</div></>:null}
   </>;
  return <div className="media-workspace" ref={workspace}>
   <section className="studio-desk" aria-label="Painel de produção">
@@ -60,20 +57,11 @@ export default function StudioHome({state,loading,weeklyCount,onOpen,onEdit,onNe
      <button className="secondary" onClick={onNew} disabled={loading}><Plus size={17}/> Novo conteúdo</button>
     </div>
    </header>
-   <section className="studio-desk-agenda" aria-label="Agenda de produção">
-    <div className="studio-desk-agenda-heading"><h2><CalendarDays size={17}/> Próxima publicação</h2><button className="studio-desk-link" onClick={()=>onOpen('calendar')}>Ver agenda <ArrowUpRight size={15}/></button></div>
-    {loading?<p role="status">Carregando agenda…</p>:upcoming?<button className="studio-desk-next" onClick={()=>onEdit(upcoming)}>
-     <span className="studio-desk-date"><b>{upcoming.date.slice(8)}</b><small>{new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'UTC'}).format(new Date(upcoming.date+'T12:00:00Z')).replace('.','')}</small></span>
-     <span className="studio-desk-event"><b>{upcoming.title}</b><small>{upcoming.platform}{upcoming.time?' · '+upcoming.time+' BRT':''}</small></span><ArrowUpRight size={16}/>
-    </button>:<p>Nenhuma publicação futura na agenda.</p>}
-    {!loading&&overdue.length>0&&<p className="studio-desk-overdue">{overdue.length} {overdue.length===1?'agendamento com horário passado':'agendamentos com horário passado'}</p>}
-    <div className="studio-desk-goal"><span>Meta de agendamentos da semana <b>{loading?'—':weeklyCount} / {state.weeklyGoal}</b></span>
-     <progress aria-label="Meta de agendamentos da semana" max={state.weeklyGoal} value={loading?undefined:Math.min(weeklyCount,state.weeklyGoal)}/></div>
-   </section>
+
   </section>
   <section className="studio-stage-strip" aria-label="Etapas da produção">
    {production.map(({status,label,icon:Icon})=><button key={status} onClick={()=>onStage(status)}>
-    <Icon size={17}/><span>{label}</span><b>{loading?'—':state.clips.filter(c=>c.status===status).length}</b><ArrowUpRight size={15}/>
+    <span className="studio-stage-icon"><Icon size={19}/></span><b>{loading?'—':state.clips.filter(c=>c.status===status).length}</b><span className="studio-stage-label">{label}</span><ArrowUpRight className="studio-stage-arrow" size={17}/>
    </button>)}
   </section>
   <div className={`media-workspace-body ${compact?'is-compact':''}`}><section className="media-browser" aria-label="Acervo do estúdio">
@@ -88,6 +76,20 @@ export default function StudioHome({state,loading,weeklyCount,onOpen,onEdit,onNe
    {!loading&&!matches.length&&filtersActive&&<div className="media-no-results"><Search size={24}/><h2>Nenhum conteúdo encontrado</h2><p>Experimente outro título ou volte para todos os conteúdos.</p><button className="secondary" onClick={resetFilters}>Limpar filtros</button></div>}
    {!loading&&matches.length>limit&&<button className="media-load-more secondary" onClick={()=>setLimit(n=>n+12)}>Mostrar mais conteúdos</button>}
   </section>
-  {compact&&clip?<MobileSheet title="Detalhes do conteúdo" onClose={()=>setSelected(null)} footer={<button className="primary" onClick={()=>{setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={16}/></button>}><div className="media-inspector-details">{inspectorContent}</div></MobileSheet>:<aside className="media-inspector" aria-label="Detalhes do workspace">{inspectorContent}</aside>}</div>
+  <aside className="studio-desk-rail" aria-label="Agenda e detalhes do acervo">
+   <section className="studio-desk-agenda" aria-label="Agenda de produção">
+    <div className="studio-desk-agenda-heading"><h2><CalendarDays size={17}/> Próxima publicação</h2><button className="studio-desk-link" onClick={()=>onOpen('calendar')}>Ver agenda <ArrowUpRight size={15}/></button></div>
+    {loading?<p role="status">Carregando agenda…</p>:upcoming?<button className="studio-desk-next" onClick={()=>onEdit(upcoming)}>
+     <span className="studio-desk-date"><b>{upcoming.date.slice(8)}</b><small>{new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'UTC'}).format(new Date(upcoming.date+'T12:00:00Z')).replace('.','')}</small></span>
+     <span className="studio-desk-event"><b>{upcoming.title}</b><small>{upcoming.platform}{upcoming.time?' · '+upcoming.time+' BRT':''}</small></span><ArrowUpRight size={16}/>
+    </button>:<p>Nenhuma publicação futura na agenda.</p>}
+    {!loading&&overdue.length>0&&<p className="studio-desk-overdue">{overdue.length} {overdue.length===1?'agendamento com horário passado':'agendamentos com horário passado'}</p>}
+    <div className="studio-desk-goal"><span>Meta de agendamentos da semana <b>{loading?'—':weeklyCount} / {state.weeklyGoal}</b></span>
+     <progress aria-label="Meta de agendamentos da semana" max={state.weeklyGoal} value={loading?undefined:Math.min(weeklyCount,state.weeklyGoal)}/></div>
+   </section>
+   {!compact&&clip&&<section className="media-inspector" aria-label="Detalhes do conteúdo">{inspectorContent}</section>}
+  </aside>
+  {compact&&clip&&<MobileSheet title="Detalhes do conteúdo" onClose={()=>setSelected(null)} footer={<button className="primary" onClick={()=>{setSelected(null);onEdit(clip)}}>Editar conteúdo <ArrowUpRight size={16}/></button>}><div className="media-inspector-details">{inspectorContent}</div></MobileSheet>}
+  </div>
  </div>;
 }
