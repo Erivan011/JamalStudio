@@ -11,7 +11,7 @@ const metadata=z.object({id:uuid,jobId:uuid,claim:uuid,title:z.string().min(1).m
 const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'private, no-store'};
 async function storeChunks(request:Request,id:string,owner:string,length:number){
  const reader=request.body?.getReader();if(!reader)throw Error('Arquivo vazio.');
- let received=0,index=0,used=0,firstCount=0,pending=new Uint8Array(CHUNK),first=new Uint8Array(8),batch:Array<ReturnType<ReturnType<typeof db>['prepare']>>=[];
+ let received=0,index=0,used=0,firstCount=0,chunkCount=0,totalChunks=Math.ceil(length/CHUNK),pending=new Uint8Array(CHUNK),first=new Uint8Array(8),batch:Array<ReturnType<ReturnType<typeof db>['prepare']>>=[];
  const flushBatch=async()=>{if(batch.length){await db().batch(batch);batch=[]}};
  try{
   while(true){
@@ -19,12 +19,14 @@ async function storeChunks(request:Request,id:string,owner:string,length:number)
    if(received+value.byteLength>length)throw Error('Arquivo maior que o tamanho informado.');
    if(firstCount<8){const n=Math.min(8-firstCount,value.byteLength);first.set(value.subarray(0,n),firstCount);firstCount+=n;if(firstCount===8&&String.fromCharCode(...first.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');}
    received+=value.byteLength;
+   chunkCount++;if(chunkCount>10000)return json({error:'Muitos chunks - attaque possível.'},413);
    for(let offset=0;offset<value.byteLength;){
     const n=Math.min(CHUNK-used,value.byteLength-offset);pending.set(value.subarray(offset,offset+n),used);used+=n;offset+=n;
     if(used===CHUNK){batch.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(id,owner,index++,pending));pending=new Uint8Array(CHUNK);used=0;if(batch.length>=4)await flushBatch();}
    }
   }
   if(received!==length)throw Error('Arquivo incompleto.');
+  if(chunkCount>10000)return json({error:'Muitos chunks - attaque possível.'},413);
   if(firstCount<8||String.fromCharCode(...first.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');
   if(used)batch.push(db().prepare('INSERT INTO generator_clip_chunks (clip_id,owner,chunk_index,data) VALUES (?,?,?,?)').bind(id,owner,index++,pending.slice(0,used)));
   await flushBatch();
@@ -57,6 +59,10 @@ export async function POST(request:Request){let stage='authorize';try{
   const bytes=new Uint8Array(await request.arrayBuffer());
   if(bytes.byteLength!==length)throw Error('Arquivo incompleto.');
   if(bytes.byteLength<8||String.fromCharCode(...bytes.subarray(4,8))!=='ftyp')throw Error('Envie um MP4 válido.');
+  // Validação mais robusta: verificar se ha 'moov' ou 'mdat' no arquivo
+  const hasMoov=/moov/.test(String.fromCharCode(...bytes));
+  const hasMdat=/mdat/.test(String.fromCharCode(...bytes));
+  if(!hasMoov&&!hasMdat)throw Error('MP4 corrompido ou inválido.');
   const r2Key=`clips/${device.owner}/${data.id}.mp4`;
   await env.BUCKET.put(r2Key,bytes,{httpMetadata:{contentType:'video/mp4'}});
   if(!await claimed(device,data.jobId,data.claim)){await env.BUCKET.delete(r2Key).catch(()=>{});return json({error:'Tarefa não está ativa.'},409);}
