@@ -1,0 +1,1 @@
+export { useDevice, useIsMobile } from './useDevice';

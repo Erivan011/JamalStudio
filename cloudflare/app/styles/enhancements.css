@@ -1,0 +1,295 @@
+/* Jamal Studio Interface Enhancements */
+/* Add to globals.css or import via CSS import */
+
+/* ==================== */
+/* NAVIGATION IMPROVEMENTS */
+/* ==================== */
+
+/* Better mobile navigation with clearer visual hierarchy */
+.dashboard-shell.is-mobile-mode .dashboard-sidebar nav button {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-elevated) !important;
+  transition: all 0.2s ease;
+}
+
+.dashboard-shell.is-mobile-mode .dashboard-sidebar nav button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 50%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.dashboard-shell.is-mobile-mode .dashboard-sidebar nav button:hover::after {
+  opacity: 1;
+}
+
+/* ==================== */
+/* KEYBOARD NAVIGATION INDICATORS */
+/* ==================== */
+
+/* Visual focus indicators for keyboard navigation */
+[data-focus-indicator]:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 2px;
+}
+
+/* ==================== */
+/* ENHANCED TOUCH TARGETS */
+/* ==================== */
+
+@media (hover: none) and (pointer: coarse) {
+  /* Ensure minimum 44px touch targets on mobile */
+  button, a, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+  
+  .media-toolbar > label {
+    min-height: 46px !important;
+  }
+  
+  .generator-start, .primary {
+    min-height: 48px !important;
+  }
+}
+
+/* ==================== */
+/* PROGRESS INDICATORS */
+/* ==================== */
+
+/* Smooth progress bar animation */
+.studio-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.studio-progress-bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-light), var(--accent));
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.studio-progress-bar[data-indeterminate]::before {
+  animation: studio-progress-indeterminate 1.5s ease-in-out infinite;
+}
+
+@keyframes studio-progress-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+/* ==================== */
+/* COLLAPSE/EXPAND ANIMATIONS */
+/* ==================== */
+
+/* Smooth expand/collapse for details/summaries */
+.studio-expandable-details {
+  transition: max-height 0.3s ease, opacity 0.3s ease;
+  overflow: hidden;
+}
+
+.studio-expandable-details[open] {
+  max-height: 2000px;
+}
+
+/* ==================== */
+/* VISUAL HIERARCHY IMPROVEMENTS */
+/* ==================== */
+
+/* Enhanced card elevation based on importance */
+.studio-card {
+  transition: all 0.2s ease;
+}
+
+.studio-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.studio-card--elevated {
+  box-shadow: var(--shadow-md);
+}
+
+.studio-card--raised {
+  box-shadow: var(--shadow-lg);
+}
+
+/* ==================== */
+/* LOADING STATES */
+/* ==================== */
+
+.studio-skeleton {
+  animation: studio-pulse 1.5s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--panel) 25%, var(--bg-elevated) 50%, var(--panel) 75%);
+  background-size: 200% 100%;
+}
+
+@keyframes studio-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ==================== */
+/* ACCESSIBILITY ENHANCEMENTS */
+/* ==================== */
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .studio-high-contrast button {
+    border: 2px solid var(--text);
+  }
+  
+  .studio-high-contrast .primary {
+    background: var(--accent);
+    color: var(--text);
+  }
+}
+
+/* Reduced motion support is already in globals.css */
+
+/* ==================== */
+/* SHORTCUT INDICATORS */
+/* ==================== */
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  margin-left: 8px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-weight: 500;
+}
+
+/* ==================== */
+/* IMPROVED MOBILE COMPOSE BUTTON */
+/* ==================== */
+
+@media (max-width: 1023px) {
+  .studio-compose-button {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 60;
+    width: 56px;
+    height: 56px;
+    border-radius: 28px;
+    background: var(--accent);
+    color: var(--text);
+    border: none;
+    box-shadow: 0 8px 24px var(--accent-glow);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .studio-compose-button:hover {
+    transform: scale(1.1);
+    box-shadow: 0 12px 32px var(--accent-glow);
+  }
+}
+
+/* ==================== */
+/* VISUAL FEEDBACK FOR INTERACTIONS */
+/* ==================== */
+
+/* Button press effect */
+.button-press-effect:active {
+  transform: scale(0.98);
+}
+
+/* Card selection state */
+.card-selected {
+  border-color: var(--accent-light);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+/* ==================== */
+/* ENHANCED DARK THEME SUPPORT */
+/* ==================== */
+
+/* Better dark background gradients */
+.studio-dark-gradient {
+  background: linear-gradient(135deg, #0a0f18 0%, #121825 40%, #0d131d 100%);
+}
+
+/* ==================== */
+/* CUSTOM TOAST NOTIFICATIONS */
+/* ==================== */
+
+.studio-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 100;
+  max-width: 400px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  animation: studio-toast-enter 0.3s ease forwards;
+}
+
+@keyframes studio-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.studio-toast--success {
+  border-left: 4px solid var(--emerald);
+}
+
+.studio-toast--error {
+  border-left: 4px solid #ef4444;
+}
+
+.studio-toast--warning {
+  border-left: 4px solid #f59e0b;
+}
+
+/* ==================== */
+/* OPTIMIZED MOBILE VIEWPORT */
+/* ==================== */
+
+@container workspace (max-width: 480px) {
+  .studio-production-summary {
+    grid-template-columns: 1fr;
+  }
+  
+  .studio-production-summary > div {
+    padding: 12px !important;
+  }
+  
+  .dashboard-content {
+    padding: 12px 10px !important;
+  }
+  
+  .dashboard-kpi {
+    min-height: 100px !important;
+  }
+}
